@@ -27,7 +27,7 @@ services:
     runtime: node
     plan: free
     region: oregon
-    buildCommand: npm install && npm run build --workspace @vnumber/api && npx prisma generate
+    buildCommand: npm install && npm run prisma:generate --workspace @vnumber/api && npm run build --workspace @vnumber/api
     startCommand: npm run prisma:migrate:deploy --workspace @vnumber/api && npm run start --workspace @vnumber/api
     healthCheckPath: /api/v1/health
     envVars:
