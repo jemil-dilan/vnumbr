@@ -1,0 +1,11 @@
+.env
+node_modules/
+*.log
+dist/
+dist-test/
+.next/
+coverage/
+*.tsbuildinfo
+apps/api/src/generated/prisma/
+apps/web/next-env.d.ts
+.gemini/

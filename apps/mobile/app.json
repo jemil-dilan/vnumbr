@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "VNumber",
+    "slug": "vnumber",
+    "scheme": "vnumber",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.vnumber.app" },
+    "android": { "package": "com.vnumber.app", "adaptiveIcon": { "backgroundColor": "#ffd230" } },
+    "plugins": ["expo-secure-store"],
+    "experiments": { "typedRoutes": false }
+  }
+}

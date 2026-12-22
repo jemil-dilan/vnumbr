@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vnumber}
+      POSTGRES_USER: ${POSTGRES_USER:-vnumber}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vnumber-local-only}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - platform_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql://vnumber:vnumber-local-only@postgres:5432/vnumber?schema=public}
+      PORT: 3000
+      # The compose stack always serves the web container on 3001, so it must
+      # not inherit the local dev value (3003) from .env.
+      WEB_ORIGIN: http://localhost:3001
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-VNumber}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  api-migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql://vnumber:vnumber-local-only@postgres:5432/vnumber?schema=public}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles: ["migrate"]
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3000/api/v1}
+    environment:
+      PORT: 3001
+      NEXT_TELEMETRY_DISABLED: 1
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+# The worker service (polling, expiry, renewals, webhook retry) is added in M5,
+# when `apps/api/src/worker.ts` has a real entrypoint. Do not add a service that
+# cannot start.
+
+volumes:
+  platform_postgres_data:

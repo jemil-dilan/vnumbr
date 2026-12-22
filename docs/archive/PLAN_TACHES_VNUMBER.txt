@@ -1,0 +1,1003 @@
+================================================================================
+VNUMBER — ANALYSE DU SITE ET PLAN DE TÂCHES
+Date : 3 décembre 2026
+Périmètre analysé : D:\clients projects\vnumber
+Objectif : savoir si le site peut vendre des numéros de téléphone de bout en bout,
+          puis lister les tâches de code restantes, MVP d'abord, de manière à ce que
+          Brevo, CinetPay, Vonage, etc. se branchent uniquement par configuration.
+================================================================================
+
+
+--------------------------------------------------------------------------------
+0. VERDICT EN 30 SECONDES
+--------------------------------------------------------------------------------
+NON, le site n'est pas encore complet pour vendre un numéro de bout en bout.
+
+Ce qui existe déjà et fonctionne :
+  - Comptes utilisateurs, vérification e-mail, mot de passe oublié, sessions web
+    et mobile, MFA administrateur.
+  - Console admin : tableau de bord, clients, suspension, pays, fournisseur Vonage,
+    forfaits SMS/appels, journal d'audit.
+  - Catalogue mobile en LECTURE SEULE : recherche Vonage, filtres pays/prix,
+    affichage des capacités SMS/voix et des documents requis.
+  - Schéma PostgreSQL/Prisma complet pour les numéros, locations, paiements,
+    factures, documents, webhooks, notifications, support et audit.
+  - Application mobile en LECTURE SEULE : connexion et consultation du compte.
+
+Ce qui bloque la vente aujourd'hui :
+  - Aucun tunnel "réserver → payer → acheter chez Vonage → activer → facturer".
+  - Aucun paiement dans la nouvelle application (apps/api). CinetPay n'existe que
+    dans l'ancien backend, et uniquement pour des forfaits SMS/appels, pas pour
+    louer un numéro.
+  - Aucun achat/libération de numéro chez Vonage dans la cible (seule la recherche
+    existe).
+  - Aucune collecte de documents d'identité, aucune facture, aucun renouvellement.
+  - Aucune interface client pour réserver ou payer un numéro.
+  - Aucune interface admin pour suivre une commande, un paiement ou un blocage.
+
+Point très important :
+  Le manque n'est PAS seulement "les clés Brevo/CinetPay/Vonage". Les clés ne
+  peuvent pas activer une fonctionnalité dont le code n'existe pas. Il faut
+  d'abord construire les briques ci-dessous. Ensuite, le passage en réel se fera
+  uniquement en remplissant des variables d'environnement et en activant les
+  intégrations dans l'admin.
+
+Deux applications coexistent dans le dépôt :
+  1. LEGACY : frontend/ + backend/ (SQLite, Node artisanal, port 8082).
+     Plus de fonctions (SMS, CinetPay), mais l'interface est une démonstration
+     et la location de numéros renvoie volontairement 503.
+  2. CIBLE : apps/web (Next.js) + apps/api (NestJS + PostgreSQL).
+     C'est l'application à terminer. Les tâches de ce document ciblent la CIBLE.
+
+Décision recommandée : la CIBLE devient l'application de production. Le LEGACY
+est archivé/déprécié après reprise de ce qui est utile (CinetPay, SMS Vonage).
+
+
+--------------------------------------------------------------------------------
+1. COMPARATIF RAPIDE LEGACY / CIBLE
+--------------------------------------------------------------------------------
+Fonction                        LEGACY                    CIBLE
+------------------------------  ------------------------  ------------------------
+Inscription / connexion         Oui                       Oui + MFA admin
+Vérification e-mail             Oui                       Oui (Brevo)
+Mot de passe oublié             Oui                       Oui
+Sessions                        Cookie                    Cookie + Bearer mobile
+Catalogue numéros               Recherche Vonage          Recherche Vonage + règles pays
+Achat / location d'un numéro    Non (503 volontaire)      Non
+Paiement numéro                 Non                       Non
+Paiement forfaits SMS/appels    CinetPay XAF              Non
+Achat fournisseur Vonage        Non                       Non
+SMS sortant                     Oui (Vonage)              Non
+SMS entrant / webhook           Partiel                   Non
+Appels                          Non (503)                 Non
+Documents / KYC                 Non                       Non
+Factures                        Non                       Non
+Renouvellement                  Non                       Non
+Admin                           Partiel                   Console en progrès
+Mobile                          Non                       Lecture seule
+Base                            SQLite                    PostgreSQL + Prisma
+Déploiement                     Docker Compose            Docker Compose
+
+
+--------------------------------------------------------------------------------
+2. CE QUI EST DÉJÀ FAIT (constaté dans le code)
+--------------------------------------------------------------------------------
+[FAIT] Authentification et sécurité de base
+  - apps/api/src/auth/auth.service.ts
+  - apps/api/src/auth/session.guard.ts (cookie + Bearer)
+  - apps/api/src/auth/origin.guard.ts (contrôle d'origine sur mutations)
+  - apps/api/src/auth/mfa.crypto.ts + MFA TOTP admin
+  - Pages web : login, register, verify-email, forgot-password, reset-password,
+    admin-mfa-setup, settings.
+
+[FAIT] Espace client (lecture seule)
+  - apps/api/src/customer/customer.service.ts
+  - apps/web/src/app/account/page.tsx
+  - Affiche numéros actifs, forfaits, notifications, paiements récents.
+
+[FAIT] Catalogue en lecture seule
+  - apps/api/src/catalog/catalog.service.ts
+  - apps/api/src/providers/vonage-numbers.adapter.ts
+  - Recherche mobile-lvn + SMS/VOICE, filtrage pays et capacités, prix EUR.
+  - Le catalogue est fermé tant que le pays, le fournisseur, les validations et
+    la majoration ne sont pas configurés.
+  - apps/web/src/app/catalog/page.tsx
+
+[FAIT] Forfaits SMS et voix (catalogue + admin)
+  - apps/api/src/plans/plans.controller.ts
+  - apps/api/src/plans/plans.service.ts
+  - apps/web/src/app/plans/page.tsx
+  - Création/modification admin, publication publique.
+  - Aucune souscription ni paiement.
+
+[FAIT] Console admin (partielle)
+  - apps/api/src/admin/admin.controller.ts
+  - apps/api/src/admin/admin.service.ts
+  - Dashboard, recherche clients, suspension/réactivation, pays, fournisseur
+    Vonage, forfaits, audit.
+  - apps/web/src/app/admin/page.tsx
+
+[FAIT] Base de données complète
+  - apps/api/prisma/schema.prisma
+  - Modèles : User, Customer, Role, Permission, Membership, Session,
+    VerificationToken, AuthRateLimit, Provider, ProviderAccount, ProviderNumber,
+    PhoneNumber, NumberAssignment, RentalSubscription, SmsPlan, VoicePlan,
+    Subscription, SmsMessage, Call, UsageRecord, Transaction, Invoice,
+    PaymentWebhook, ProviderWebhook, CustomerDocument, CountryRule, Notification,
+    SupportTicket, AuditLog.
+  - Migrations versionnées dans apps/api/prisma/migrations.
+
+[FAIT] Application mobile (lecture seule)
+  - apps/mobile/App.tsx : connexion, sélection d'espace, dashboard, numéros,
+    transactions. Aucun achat.
+
+[FAIT] Vérifications locales déjà passées
+  - `npm run typecheck` : OK (API + Web).
+  - `npm run test:schema` : 7/7 tests OK.
+  - Les tests d'intégration complets nécessitent PostgreSQL ; non exécutés ici.
+
+[BUG DOCUMENTAIRE À CORRIGER]
+  - README.md contient encore des marqueurs de conflit Git :
+    <<<<<<< HEAD, =======, >>>>>>> f784e3a...
+    Le README n'est donc pas fiable en l'état.
+
+
+--------------------------------------------------------------------------------
+3. CE QUI MANQUE POUR VENDRE UN NUMÉRO (liste exhaustive)
+--------------------------------------------------------------------------------
+3.1 Parcours commercial
+  [ ] Réservation d'un numéro avec verrou concurrent (empêcher la double vente).
+  [ ] Calcul serveur du prix : frais d'installation + 1er mois + taxes.
+  [ ] Création d'une commande/paiement liée à la réservation.
+  [ ] Paiement CinetPay (ou mock en développement).
+  [ ] Webhook de paiement vérifié côté serveur, idempotent, rejouable.
+  [ ] Achat réel du numéro chez Vonage après paiement confirmé.
+  [ ] Activation : numéro ACTIVE + location ACTIVE + facture + e-mail.
+  [ ] Gestion des échecs : paiement OK mais achat fournisseur KO, retry, admin.
+  [ ] Collecte et validation des documents si le pays l'exige.
+  [ ] Acceptation des CGV/conditions de location au moment de la commande.
+
+3.2 Données et modèles
+  [ ] Persister les résultats du catalogue (ProviderNumber / PhoneNumber) pour
+      pouvoir réserver et acheter un identifiant fournisseur stable.
+  [ ] Ajouter les champs de commande manquants (URL de paiement, expiration,
+      motif d'échec, métadonnées).
+  [ ] Ajouter un index unique partiel pour empêcher deux attributions actives
+      du même numéro.
+  [ ] Ajouter les informations de facturation client (adresse, pays, TVA,
+      téléphone) et le consentement CGV.
+  [ ] Ajouter les champs documents manquants (MIME, taille, checksum,
+      chiffrement) si nécessaire.
+
+3.3 Paiement
+  [ ] Module paiement dans apps/api (il n'existe pas).
+  [ ] Port PaymentAdapter + implémentation CinetPay + implémentation Mock.
+  [ ] Webhook public avec corps brut, vérification serveur, anti-rejeu.
+  [ ] Rapprochement local/prestataire et remboursements.
+
+3.4 Téléphonie
+  [ ] Port TelephonyAdapter avec : recherche, achat, libération, SMS, voix.
+  [ ] Implémentation Vonage pour l'achat/libération (la recherche existe déjà).
+  [ ] Webhooks fournisseur (SMS entrants, accusés, événements voix).
+  [ ] Synchronisation des numéros et des coûts fournisseur.
+
+3.5 Après-vente
+  [ ] Renouvellement mensuel, relances, période de grâce, expiration.
+  [ ] Résiliation à échéance et libération du numéro chez le fournisseur.
+  [ ] Factures/reçus téléchargeables et envoyés par e-mail.
+  [ ] Centre de notifications client.
+  [ ] Support client relié aux tickets admin.
+
+3.6 Interfaces
+  [ ] Bouton "Réserver / Louer" sur chaque carte du catalogue.
+  [ ] Page de commande/paiement avec récapitulatif et documents.
+  [ ] Page de retour paiement avec état réel (jamais "payé" depuis l'URL).
+  [ ] Page "Mes numéros" avec détail, échéance, factures, résiliation.
+  [ ] Admin : commandes, paiements, locations, documents, webhooks, relances.
+  [ ] Page admin "Intégrations" : configuré / manquant / mode / test.
+
+3.7 Exploitation
+  [ ] Jobs : expiration des réservations, renouvellements, relances, retry.
+  [ ] Journalisation structurée, métriques, alertes.
+  [ ] Limitation de débit globale (le catalogue public appelle Vonage).
+  [ ] Sauvegardes/restauration testées, migrations en CI/CD.
+  [ ] Pages légales : CGV, confidentialité, cookies, mentions, rétractation.
+
+3.8 Tests
+  [ ] Test unitaire du calcul de prix et de la machine à états.
+  [ ] Test d'intégration : inscription → réservation → paiement mock → activation.
+  [ ] Test de concurrence : deux réservations simultanées.
+  [ ] Test de webhook : rejeu, montant incorrect, devise incorrecte.
+  [ ] Test de renouvellement/expiration/résiliation.
+
+3.9 Décisions externes (non code, mais bloquantes)
+  [ ] Devise de vente : le catalogue est en EUR, CinetPay historique en XAF.
+  [ ] Pays réellement vendus : FR/BE/DE ? Cameroun ? Les deux ?
+  [ ] Moyens de paiement par pays : Mobile Money, carte, SEPA ?
+  [ ] Droits de revente/sous-attribution Vonage confirmés par contrat.
+  [ ] Règles KYC par pays validées par un juriste/conseil.
+  [ ] CGV, politiques de remboursement et de conservation des données.
+
+
+--------------------------------------------------------------------------------
+4. PRINCIPE D'INTÉGRATION : "JE REMPLIS LES CHAMPS, LE CODE SE BRANCHE"
+--------------------------------------------------------------------------------
+Règle d'architecture à respecter :
+  - Aucune clé API dans le code, dans la base ou dans l'interface web.
+  - Chaque service externe est derrière une interface (port) :
+      EmailPort, PaymentAdapter, TelephonyAdapter, DocumentStoragePort.
+  - Les implémentations réelles (Brevo, CinetPay, Vonage, S3) lisent
+    uniquement la configuration serveur (.env ou gestionnaire de secrets).
+  - En développement, des implémentations "mock/log" permettent de tester le
+    parcours complet sans aucune clé.
+  - L'admin affiche seulement : configuré / non configuré / mode / test.
+    Il ne réaffiche jamais une clé.
+
+Deux façons de "mettre les clés" :
+  OPTION A (recommandée, MVP) :
+    Les clés sont dans .env côté serveur. L'admin montre leur état.
+    Simple, sûr, aucun secret en base.
+
+  OPTION B (confort, après MVP) :
+    Un formulaire admin enregistre les clés chiffrées en base (AES-256-GCM)
+    avec une clé INTEGRATION_ENCRYPTION_KEY. Les secrets ne sont jamais
+    réaffichés. Cette option est une tâche M4-09, pas un prérequis MVP.
+
+Champs à prévoir (les [existant] sont déjà dans .env.example,
+les [à ajouter] sont à créer dans la cible) :
+
+  # --- Général ---
+  NODE_ENV=production
+  PUBLIC_APP_URL=https://votre-domaine.example
+  WEB_ORIGIN=https://votre-domaine.example
+  NEXT_PUBLIC_API_URL=https://votre-domaine.example/api/v1
+  INTEGRATION_MODE=live                  # [à ajouter] mock | sandbox | live
+  SALES_ENABLED=false                    # [à ajouter] false tant que le MVP1 n'est pas prêt
+
+  # --- Brevo / e-mail ---
+  EMAIL_PROVIDER=brevo                   # [à ajouter] brevo | log
+  BREVO_API_KEY=                         # [existant]
+  EMAIL_FROM=                            # [existant]
+  EMAIL_FROM_NAME=VNumber                # [existant]
+  EMAIL_DEV_OUTBOX=./data/outbox         # [à ajouter] pour le mode log
+
+  # --- CinetPay ---
+  PAYMENT_PROVIDER=cinetpay              # [à ajouter] mock | cinetpay
+  CINETPAY_API_KEY=                      # [à ajouter dans la cible]
+  CINETPAY_SITE_ID=                      # [à ajouter dans la cible]
+  CINETPAY_SECRET_KEY=                   # [à ajouter si le contrat l'exige]
+  CINETPAY_BASE_URL=https://api-checkout.cinetpay.com/v2
+  CINETPAY_CURRENCY=XAF                  # [à confirmer] XAF, EUR, etc.
+  CINETPAY_CHANNELS=MOBILE_MONEY
+  CINETPAY_RETURN_URL=https://votre-domaine.example/checkout/retour
+  CINETPAY_NOTIFY_URL=https://votre-domaine.example/api/v1/webhooks/payments/cinetpay
+
+  # --- Vonage ---
+  VONAGE_API_KEY=                        # [existant]
+  VONAGE_API_SECRET=                     # [existant]
+  VONAGE_APPLICATION_ID=                 # [à ajouter] pour voix/webhooks
+  VONAGE_PRIVATE_KEY_PATH=               # [à ajouter] chemin du fichier .key
+  VONAGE_SIGNATURE_SECRET=               # [à ajouter] vérification webhooks
+  VONAGE_SMS_WEBHOOK_URL=                # [à ajouter]
+  VONAGE_VOICE_WEBHOOK_URL=              # [à ajouter]
+
+  # --- Documents / KYC ---
+  DOCUMENT_STORAGE_DRIVER=local          # [à ajouter] local | s3
+  DOCUMENT_STORAGE_PATH=./data/documents # [à ajouter]
+  DOCUMENT_ENCRYPTION_KEY=               # [à ajouter] 32 octets Base64
+  DOCUMENT_MAX_BYTES=10485760            # [à ajouter] 10 Mo
+  DOCUMENT_ALLOWED_TYPES=application/pdf,image/jpeg,image/png
+
+  # --- Jobs / Redis ---
+  REDIS_URL=redis://localhost:6379       # [existant]
+  QUEUE_DRIVER=inline                    # [à ajouter] inline (MVP) | bullmq (prod)
+
+  # --- WhatsApp (optionnel, hors MVP) ---
+  WHATSAPP_ACCESS_TOKEN=
+  WHATSAPP_PHONE_NUMBER_ID=
+  WHATSAPP_APP_SECRET=
+  WHATSAPP_VERIFY_TOKEN=
+  WHATSAPP_GRAPH_API_VERSION=v26.0
+
+  # --- Sécurité ---
+  MFA_ENCRYPTION_KEY=                    # [existant]
+
+Table de branchement :
+
+  Service        Variables principales              Fichier d'implémentation
+  -------------- ---------------------------------- -----------------------------------
+  Brevo          EMAIL_PROVIDER, BREVO_API_KEY,     apps/api/src/integrations/email/
+                 EMAIL_FROM, EMAIL_FROM_NAME         brevo.adapter.ts
+  CinetPay       PAYMENT_PROVIDER, CINETPAY_*       apps/api/src/integrations/payments/
+                                                     cinetpay.adapter.ts
+  Vonage         VONAGE_API_KEY, VONAGE_API_SECRET, apps/api/src/integrations/telephony/
+                 VONAGE_APPLICATION_ID, etc.         vonage.adapter.ts
+  Stockage       DOCUMENT_STORAGE_DRIVER,           apps/api/src/integrations/storage/
+  documents      DOCUMENT_STORAGE_PATH, S3_*         local.adapter.ts / s3.adapter.ts
+  Jobs           REDIS_URL, QUEUE_DRIVER             apps/api/src/jobs/
+  Webhooks       URLs publiques HTTPS                apps/api/src/webhooks/
+
+Rappel : quand les clés arrivent, il ne faut PAS les coller dans le chat ni dans
+un fichier versionné. Elles vont dans .env (ou le gestionnaire de secrets) et on
+redémarre l'API. L'admin sert seulement à vérifier et activer.
+
+
+--------------------------------------------------------------------------------
+5. PLAN MVP — ORDRE D'EXÉCUTION
+--------------------------------------------------------------------------------
+Légende :
+  [ ] tâche à faire
+  P0 = bloquant pour vendre
+  P1 = nécessaire juste après la première vente
+  P2 = important mais non bloquant
+
+Ne pas commencer un MVP suivant avant que les critères d'acceptation du
+précédent soient validés en mode mock, puis en sandbox si disponible.
+
+
+================================================================================
+MVP 0 — FONDATIONS POUR BRANCHER LES SERVICES EXTERNES
+Durée indicative : 2 à 4 jours
+Objectif : une seule application de référence, une configuration propre, des
+adaptateurs mock, et un écran admin qui dit ce qui est configuré ou non.
+Statut : implémenté le 3 décembre 2026. Le drapeau de vente est surchargeable
+à chaud depuis l'admin, mais revient à SALES_ENABLED au redémarrage.
+================================================================================
+
+[x] M0-01 — Choisir l'application de production (P0)
+    Décision recommandée : apps/api + apps/web.
+    - Geler les évolutions de backend/ et frontend/.
+    - Déplacer ou marquer LEGACY (dossier legacy/ ou README de dépréciation).
+    - Retirer le LEGACY du démarrage par défaut si nécessaire.
+    Fichiers : README.md, compose.yml, docs/architecture-and-roadmap.md.
+    Critère : un seul chemin de déploiement documenté.
+
+[x] M0-02 — Nettoyer la documentation (P0)
+    - Supprimer les marqueurs de conflit dans README.md.
+    - Refaire un README court : prérequis, .env, migrations, lancement, URLs.
+    - Documenter que les fonctions non prêtes restent désactivées.
+    Critère : aucun <<<<<<< / ======= / >>>>>>> dans le dépôt.
+
+[x] M0-03 — Configuration typée et validation au démarrage (P0)
+    - Créer apps/api/src/config/configuration.ts (ou config.module.ts).
+    - Valider les variables avec zod ou joi.
+    - En production : refuser de démarrer si une variable critique manque.
+    - En développement : autoriser les modes mock/log.
+    - Remplacer les process.env dispersés par un service de configuration typé.
+    Fichiers : apps/api/src/config/, apps/api/src/app.module.ts, main.ts.
+    Critère : message d'erreur clair qui liste les variables manquantes (noms
+    uniquement, jamais les valeurs).
+
+[x] M0-04 — Ports et adaptateurs mock (P0)
+    Créer les interfaces et les implémentations de développement :
+      - EmailPort : LogEmailAdapter (écrit dans ./data/outbox).
+      - PaymentAdapter : MockPaymentAdapter (paiement réussi/échoué simulé).
+      - TelephonyAdapter : MockTelephonyAdapter (achat/libération simulés).
+      - DocumentStoragePort : LocalStorageAdapter.
+    Injection NestJS par token + choix via variables d'environnement.
+    Fichiers : apps/api/src/integrations/**.
+    Critère : avec INTEGRATION_MODE=mock, le parcours complet fonctionne sans
+    aucune clé externe.
+
+[x] M0-05 — Écran admin "Intégrations" (P0)
+    - GET /api/v1/admin/integrations/status
+    - POST /api/v1/admin/integrations/:name/test (test sûr, sans effet de bord)
+    - Réponse : nom, mode, enabled, configured, champs manquants (noms).
+    - UI : cartes Brevo, CinetPay, Vonage, Stockage, Jobs.
+    Fichiers : apps/api/src/admin/, apps/web/src/app/admin/.
+    Critère : aucune valeur secrète renvoyée ; un opérateur voit quoi remplir.
+
+[x] M0-06 — Compléter .env.example, compose.yml et la doc (P0)
+    - Ajouter tous les champs de la section 4.
+    - Passer les variables CinetPay/Documents/Jobs au service api-target.
+    - Documenter chaque variable en une ligne.
+    Fichiers : .env.example, compose.yml, docs/.
+    Critère : un nouveau développeur peut tout configurer sans lire le code.
+
+[x] M0-07 — Mode e-mail de développement (P0)
+    - Si EMAIL_PROVIDER=log : écrire le lien de vérification/réinitialisation
+      dans ./data/outbox et dans les logs.
+    - En production : EMAIL_PROVIDER=brevo obligatoire, sinon démarrage refusé
+      ou inscription désactivée proprement.
+    Fichiers : apps/api/src/integrations/email/.
+    Critère : inscription testable sans Brevo ; en prod, pas de faux succès.
+
+[x] M0-08 — Socle de tests et CI minimal (P0)
+    - Scripts : typecheck, test:schema, test:integration, build.
+    - CI : typecheck + schema + tests d'intégration avec PostgreSQL.
+    - Documenter la commande de test locale.
+    Fichiers : package.json, .github/workflows/ (ou équivalent).
+    Critère : une PR ne peut pas casser le socle sans être vue.
+
+[x] M0-09 — Drapeau SALES_ENABLED (P0)
+    - Tant qu'il est false : catalogue consultable, bouton d'achat masqué,
+      endpoints de réservation/paiement refusés proprement.
+    - Admin : activer/désactiver les ventes.
+    Critère : le site peut rester en ligne sans risque de vente incomplète.
+
+
+================================================================================
+MVP 1 — VENDRE UN NUMÉRO (LE CŒUR DU PRODUIT)
+Durée indicative : 8 à 12 jours
+Objectif : un client peut rechercher, réserver, payer et recevoir un numéro
+actif, avec une facture, en mode mock puis CinetPay sandbox.
+================================================================================
+
+[ ] M1-01 — Persister l'inventaire fournisseur (P0)
+    - À la réservation (pas à chaque recherche), créer/mettre à jour :
+        ProviderNumber (id fournisseur, pays, capacités, coût, devise)
+        PhoneNumber (statut AVAILABLE, type MOBILE)
+    - Vérifier à nouveau chez Vonage que le numéro est toujours disponible.
+    - Refuser si le type n'est pas mobile ou si les capacités ont changé.
+    Fichiers : apps/api/src/inventory/ ou catalog/inventory.service.ts.
+    Critère : un identifiant fournisseur stable est stocké ; aucune donnée
+    fournisseur n'est inventée.
+
+[ ] M1-02 — Réservation concurrente (P0)
+    - POST /api/v1/catalog/numbers/:providerNumberId/reserve
+    - Authentification + espace client actif obligatoires.
+    - Transaction PostgreSQL + index unique partiel pour empêcher deux
+      réservations/attributions actives du même numéro.
+    - Créer NumberAssignment (RESERVED) + RentalSubscription (PENDING_PAYMENT).
+    - Retourner un identifiant de réservation et son expiration.
+    Fichiers : apps/api/src/rentals/, migration SQL.
+    Critère : deux requêtes simultanées = 1 succès / 1 conflit 409 ; aucune
+    double vente possible même en cas de concurrence.
+
+[ ] M1-03 — Expiration automatique des réservations (P0)
+    - Job simple (in-process au MVP, BullMQ plus tard) toutes les minutes.
+    - Libérer les réservations expirées (statut, numéro AVAILABLE).
+    - Idempotent et traçable dans AuditLog.
+    Fichiers : apps/api/src/jobs/.
+    Critère : une réservation non payée expire et le numéro redevient dispo.
+
+[ ] M1-04 — Commande, prix et migration (P0)
+    - Calcul 100 % serveur : frais d'installation + premier mois + taxes.
+    - Ne jamais accepter un prix envoyé par le navigateur.
+    - Étendre Transaction/PaymentWebhook si nécessaire :
+        checkoutUrl, expiresAt, failureCode, metadata (Json)
+    - Ajouter les informations de facturation client et le consentement CGV.
+    - Ajouter un numéro de commande lisible.
+    Fichiers : apps/api/prisma/schema.prisma + migration.
+    Critère : le montant en base est la seule source de vérité.
+
+[ ] M1-05 — Port paiement + CinetPay + Mock (P0)
+    - Interface : createPayment, verifyPayment, refundPayment, parseWebhook.
+    - CinetPayAdapter : utilise CINETPAY_* uniquement.
+    - MockPaymentAdapter : succès/échec piloté par un paramètre de test.
+    - Choix par PAYMENT_PROVIDER=mock|cinetpay.
+    Fichiers : apps/api/src/integrations/payments/.
+    Critère : changer de prestataire = changer une variable, aucun changement
+    dans les services métier.
+
+[ ] M1-06 — Webhook paiement idempotent (P0)
+    - POST /api/v1/webhooks/payments/cinetpay (public, corps brut).
+    - Retrouver la transaction, appeler verifyPayment côté serveur,
+      comparer montant + devise + référence.
+    - Enregistrer PaymentWebhook (provider, eventId unique), traiter une fois.
+    - Rejouer un webhook ne doit jamais doubler l'activation.
+    - Le retour navigateur ne crédite/active jamais.
+    Fichiers : apps/api/src/payments/, main.ts (rawBody).
+    Critère : rejeu = même résultat ; montant falsifié = refus ; statut
+    uniquement confirmé par le serveur.
+
+[ ] M1-07 — Achat fournisseur et activation (P0)
+    - Sur paiement SUCCEEDED :
+        1. appeler TelephonyAdapter.purchaseNumber
+        2. passer PhoneNumber/NumberAssignment/RentalSubscription ACTIVE
+        3. calculer periodStart/periodEnd
+        4. créer la facture
+        5. notifier le client (base + e-mail)
+    - Statut intermédiaire PROVISIONING si Vonage échoue.
+    - Retry idempotent + action admin "relancer le provisioning".
+    Fichiers : apps/api/src/rentals/, integrations/telephony/.
+    Critère : un paiement réussi mais un achat fournisseur échoué ne marque
+    jamais le numéro ACTIVE ; l'admin peut relancer.
+
+[ ] M1-08 — Documents / KYC (P0 si le pays l'exige)
+    - Upload multipart sécurisé, types et taille limités.
+    - Stockage local chiffré au MVP (DOCUMENT_ENCRYPTION_KEY).
+    - CustomerDocument PENDING ; statut de commande PENDING_DOCUMENTATION.
+    - Admin : approuver/rejeter avec motif.
+    - Blocage de l'activation tant que les documents requis ne sont pas validés.
+    Fichiers : apps/api/src/documents/, apps/web/src/app/account/.
+    Critère : sans document validé, le numéro ne peut pas être activé si la
+    règle pays l'impose.
+
+[ ] M1-09 — Interface client d'achat (P0)
+    - Bouton "Réserver ce numéro" sur chaque carte du catalogue.
+    - Redirection vers /checkout si non connecté, puis retour au numéro.
+    - Page /checkout : récapitulatif, CGV, documents, paiement.
+    - Page /checkout/retour : interroge le statut réel, pas l'URL.
+    - Page succès : numéro, échéance, facture.
+    Fichiers : apps/web/src/app/catalog/, apps/web/src/app/checkout/.
+    Critère : parcours complet cliquable en mode mock.
+
+[ ] M1-10 — Interface compte : mes numéros (P0)
+    - Détail d'un numéro : pays, capacités, date d'échéance, statut.
+    - Facture téléchargeable, historique de paiement.
+    - Renouvellement/résiliation : affichage seulement au MVP, action en MVP2.
+    Fichiers : apps/web/src/app/account/.
+    Critère : après achat mock, le numéro apparaît dans le compte.
+
+[ ] M1-11 — Interface admin des ventes (P0)
+    - Liste commandes/paiements/locations avec statuts.
+    - Détail : montant, devise, référence, webhooks reçus, erreurs.
+    - Actions : relancer le provisioning, marquer une erreur, rembourser
+      (manuel au MVP), consulter l'audit.
+    - File des documents à valider.
+    Fichiers : apps/api/src/admin/, apps/web/src/app/admin/.
+    Critère : un opérateur peut débloquer une vente sans passer par SQL.
+
+[ ] M1-12 — E-mails transactionnels (P0)
+    - Modèles : réservation confirmée, paiement reçu, numéro activé,
+      provisioning en échec, renouvellement proche, résiliation.
+    - Utiliser EmailPort (Brevo en réel, log en dev).
+    - Ne jamais mettre de secret dans un e-mail.
+    Fichiers : apps/api/src/integrations/email/, notifications.
+    Critère : en mode log, la boîte outbox contient les bons messages.
+
+[ ] M1-13 — Tests du parcours de vente (P0)
+    - Unitaires : prix, transitions de statut.
+    - Intégration : inscription → réservation → paiement mock → activation.
+    - Concurrence : deux réservations du même numéro.
+    - Webhook : rejeu, montant faux, devise fausse.
+    - Documents : blocage/validation.
+    Fichiers : apps/api/test/.
+    Critère : tous les tests passent avec PostgreSQL dans la CI.
+
+Critère de sortie MVP 1 :
+  Un utilisateur peut créer un compte, rechercher un numéro mobile, le réserver,
+  payer en mock (puis CinetPay sandbox), recevoir le numéro actif dans son
+  compte, avec facture et e-mail. Aucun double débit, aucune double vente.
+
+
+================================================================================
+MVP 2 — APRÈS-VENTE, RENOUVELLEMENT ET EXPLOITATION
+Durée indicative : 6 à 10 jours
+Objectif : le service peut vivre après la première vente.
+================================================================================
+
+[ ] M2-01 — Renouvellement mensuel (P1)
+    - Job quotidien : locations arrivant à échéance.
+    - Créer le paiement de renouvellement ou notifier le client.
+    - Relance J-7, J-1, période de grâce configurable.
+    - Suspension puis libération si non payé.
+    Critère : scénario complet testé sans intervention manuelle.
+
+[ ] M2-02 — Résiliation et libération fournisseur (P1)
+    - cancelAtPeriodEnd côté client.
+    - À l'échéance : libération chez Vonage, statut CANCELLED/RELEASED.
+    - Ne jamais libérer un numéro encore payé.
+    Critère : le numéro est bien rendu au fournisseur et n'est plus facturé.
+
+[ ] M2-03 — Factures et reçus (P1)
+    - Numérotation séquentielle, mentions légales, TVA.
+    - Génération PDF/HTML et envoi e-mail.
+    - Téléchargement depuis le compte.
+    Critère : chaque paiement a une facture cohérente avec la transaction.
+
+[ ] M2-04 — Notifications (P1)
+    - Centre de notifications en base.
+    - E-mails sur activation, échec, renouvellement, résiliation.
+    - Marquage lu/non lu.
+    Critère : le client voit les événements importants dans son compte.
+
+[ ] M2-05 — Support client (P1)
+    - Formulaire client → SupportTicket.
+    - Liste admin, changement de statut, réponse.
+    - Ne jamais exposer les documents ou secrets dans un ticket.
+    Critère : un ticket créé côté client est traité côté admin.
+
+[ ] M2-06 — Rapprochement et reprise sur erreur (P1)
+    - Job qui compare transactions locales et statuts CinetPay.
+    - Rejoue les webhooks non traités.
+    - Alerte admin si un paiement reste PENDING trop longtemps.
+    Critère : aucun paiement "perdu" silencieusement.
+
+[ ] M2-07 — Gestion admin de l'inventaire (P1)
+    - Synchronisation des numéros fournisseur.
+    - Voir les numéros réservés/actifs/bloqués.
+    - Forcer une libération ou une réattribution avec audit.
+    Critère : l'admin maîtrise l'inventaire sans accès direct à la base.
+
+[ ] M2-08 — Remboursements et litiges (P1)
+    - Remboursement CinetPay si disponible, sinon procédure manuelle auditée.
+    - Statut REFUNDED/PARTIALLY_REFUNDED.
+    - Mise à jour de la facture/avoir.
+    Critère : un remboursement ne laisse pas le numéro actif par erreur.
+
+[ ] M2-09 — Mobile : achat et renouvellement (P2)
+    - Réutiliser l'API (Bearer déjà supporté).
+    - Achat, paiement, documents, factures.
+    Critère : parcours mobile équivalent au web.
+
+[ ] M2-10 — Informations de facturation et TVA (P1)
+    - Adresse, pays, numéro de TVA, téléphone.
+    - Calcul TVA par pays si nécessaire.
+    - Validation avant émission de facture.
+    Critère : facture conforme au pays de facturation.
+
+
+================================================================================
+MVP 3 — SMS ET APPELS
+Durée indicative : 6 à 12 jours
+Objectif : les forfaits vendus peuvent réellement servir.
+================================================================================
+
+[ ] M3-01 — Port téléphonie SMS + implémentation Vonage (P1)
+    - Envoi SMS, accusés de livraison, SMS entrants.
+    - Webhook public signé/vérifié, idempotent.
+    - Stockage du contenu chiffré.
+    Critère : SMS entrant/sortant testé en sandbox fournisseur.
+
+[ ] M3-02 — Forfaits SMS, quotas et consommation (P1)
+    - Achat d'un forfait SMS lié à un numéro actif.
+    - Décompte à l'envoi, blocage si quota vide ou forfait expiré.
+    - UsageRecord idempotent.
+    Critère : impossible d'envoyer sans forfait actif ou quota suffisant.
+
+[ ] M3-03 — Voix (P2)
+    - WebRTC/SIP ou renvoi d'appel selon ce que Vonage autorise.
+    - Journal des appels, webhooks, durée.
+    - Enregistrement désactivé par défaut.
+    Critère : appel entrant/sortant testé en environnement de test.
+
+[ ] M3-04 — Interface messages et appels (P2)
+    - Conversations, historique, composeur.
+    - Aucune donnée de démonstration présentée comme réelle.
+    Critère : les écrans n'affichent que des données réelles.
+
+[ ] M3-05 — Anti-abus et consentement (P2)
+    - Limites d'envoi, opt-out, contrôle des destinations.
+    - Pas de contournement des règles A2P/P2P.
+    Critère : les règles pays/fournisseur sont appliquées côté serveur.
+
+
+================================================================================
+MVP 4 — PRODUCTION ET SÉCURITÉ
+Durée indicative : 5 à 8 jours
+Objectif : pouvoir ouvrir au public sans incident évitable.
+================================================================================
+
+[ ] M4-01 — Durcissement HTTP (P0 avant ouverture)
+    - Limitation de débit globale et par IP (surtout catalogue public).
+    - Helmet, taille maximale des corps, timeouts.
+    - CORS strict, cookies Secure en production, trust proxy.
+    Critère : tests de charge/abus simples sans effondrement.
+
+[ ] M4-02 — Observabilité (P0)
+    - Logs structurés avec requestId, sans données sensibles.
+    - Métriques : paiements, webhooks, erreurs, latence.
+    - Alertes : échec de provisioning, webhook en erreur, paiement bloqué.
+    Critère : un incident est visible avant les clients.
+
+[ ] M4-03 — CI/CD et migrations (P0)
+    - Pipeline : typecheck, tests, build, image Docker, migration, déploiement.
+    - Migrations appliquées automatiquement et de façon réversible/contrôlée.
+    Critère : déploiement reproductible sur un environnement neuf.
+
+[ ] M4-04 — Sauvegardes et restauration (P0)
+    - Sauvegarde PostgreSQL + documents.
+    - Exercice de restauration documenté.
+    Critère : restauration testée avec une date et un résultat.
+
+[ ] M4-05 — Gestion des secrets (P0)
+    - .env interdit en production ; gestionnaire de secrets.
+    - Rotation des clés documentée.
+    - Ne jamais logger une clé.
+    Critère : aucun secret dans Git, les logs ou l'admin.
+
+[ ] M4-06 — Pages légales et conformité (P0)
+    - CGV, confidentialité, cookies, mentions légales.
+    - Politique de remboursement/résiliation.
+    - Conservation/suppression des documents et données.
+    Critère : validation par un conseil compétent avant ouverture.
+
+[ ] M4-07 — Isolation multi-tenant et revue sécurité (P0)
+    - Vérifier tous les accès par customerId issu de la session.
+    - Envisager PostgreSQL RLS en seconde barrière.
+    - Tests d'accès inter-clients.
+    Critère : aucun accès croisé possible via l'API.
+
+[ ] M4-08 — Files d'attente Redis/BullMQ (P1)
+    - Remplacer le job in-process par une file durable.
+    - Retry, backoff, dead-letter queue.
+    Critère : un redémarrage ne perd aucun job.
+
+[ ] M4-09 — Formulaire admin de clés chiffrées (P2, option)
+    - Modèle IntegrationSettings + chiffrement AES-256-GCM.
+    - Jamais de réaffichage, audit de chaque modification.
+    Critère : l'option B de la section 4 fonctionne sans affaiblir la sécurité.
+
+[ ] M4-10 — Changement de mot de passe connecté, déconnexion globale,
+           suppression de compte / export RGPD (P2)
+    Critère : parcours de compte complet et conforme.
+
+
+================================================================================
+6. HORS MVP — À NE PAS COMMENCER AVANT LA PREMIÈRE VENTE
+================================================================================
+[ ] Bot WhatsApp / assistant conversationnel.
+[ ] Paiement carte bancaire / Stripe / SEPA (sauf si c'est le moyen principal
+    choisi pour l'Europe ; dans ce cas le remonter en MVP1).
+[ ] Portabilité de numéro.
+[ ] Multi-devise avancé et conversion automatique.
+[ ] Codes promo, parrainage, affiliation.
+[ ] Plusieurs utilisateurs par espace client avec rôles fins.
+[ ] Tableaux de bord analytiques avancés.
+[ ] Application mobile complète (achat + SMS + voix).
+[ ] Enregistrement des appels.
+[ ] Marketplaces / API publique partenaires.
+[ ] IA générative, chatbot, etc.
+
+Règle : chaque élément de cette liste ajoute du risque et retarde la première
+vente. Le MVP doit rester : chercher → réserver → payer → activer → facturer.
+
+
+--------------------------------------------------------------------------------
+7. CHECK-LIST "QUAND J'AI LES CLÉS" (aucun code à écrire à ce moment-là)
+--------------------------------------------------------------------------------
+Pré-requis : les tâches MVP0 et MVP1 sont terminées et testées en mock.
+
+Étape 1 — Remplir les champs
+  [ ] Brevo : EMAIL_PROVIDER=brevo, BREVO_API_KEY, EMAIL_FROM vérifié.
+  [ ] CinetPay : PAYMENT_PROVIDER=cinetpay, CINETPAY_API_KEY, CINETPAY_SITE_ID,
+      CINETPAY_CURRENCY, URLs return/notify.
+  [ ] Vonage : VONAGE_API_KEY, VONAGE_API_SECRET, puis Application ID/clés si
+      SMS/voix/webhooks.
+  [ ] Documents : DOCUMENT_ENCRYPTION_KEY, chemin de stockage.
+  [ ] Général : INTEGRATION_MODE=sandbox (puis live), PUBLIC_APP_URL HTTPS.
+
+Étape 2 — Appliquer et redémarrer
+  [ ] Sauvegarder la base.
+  [ ] Appliquer les migrations Prisma.
+  [ ] Redémarrer l'API et le web.
+  [ ] Vérifier GET /api/v1/health.
+
+Étape 3 — Vérifier dans l'admin
+  [ ] Ouvrir /admin → Intégrations.
+  [ ] Chaque service doit être "configuré" et le test doit passer.
+  [ ] Activer le fournisseur Vonage en production.
+  [ ] Renseigner les règles pays, les validations et la majoration.
+  [ ] Laisser SALES_ENABLED=false jusqu'à la fin des tests.
+
+Étape 4 — Tester en sandbox
+  [ ] Créer un compte de test, vérifier l'e-mail reçu par Brevo.
+  [ ] Réserver un numéro, payer en sandbox.
+  [ ] Vérifier le webhook reçu et la transaction en base.
+  [ ] Vérifier l'achat fournisseur et l'activation.
+  [ ] Vérifier la facture et l'e-mail.
+  [ ] Rejouer le webhook : aucun doublon.
+  [ ] Annuler/résilier : libération correcte.
+
+Étape 5 — Ouvrir
+  [ ] Passer INTEGRATION_MODE=live.
+  [ ] Activer SALES_ENABLED=true.
+  [ ] Surveiller les logs et les alertes pendant les premières ventes.
+  [ ] Prévoir une procédure de remboursement manuel dès le premier jour.
+
+Rappel : les clés ne remplacent jamais les tâches de code. Elles ne font que
+passer les adaptateurs de "mock" à "réel".
+
+
+--------------------------------------------------------------------------------
+8. CARTE DU CODE À CRÉER / MODIFIER
+--------------------------------------------------------------------------------
+Existant à réutiliser :
+  apps/api/src/auth/                  authentification, sessions, MFA
+  apps/api/src/catalog/               recherche catalogue
+  apps/api/src/providers/             adaptateur Vonage recherche
+  apps/api/src/customer/              dashboard client
+  apps/api/src/plans/                 forfaits
+  apps/api/src/admin/                 console admin
+  apps/api/prisma/schema.prisma       modèles complets
+  apps/web/src/app/                   pages Next.js
+  apps/mobile/App.tsx                 mobile lecture seule
+
+À créer (proposition) :
+  apps/api/src/config/
+    configuration.ts
+    env.validation.ts
+
+  apps/api/src/integrations/
+    integrations.module.ts
+    email/
+      email.port.ts
+      brevo.adapter.ts
+      log.adapter.ts
+    payments/
+      payment.port.ts
+      cinetpay.adapter.ts
+      mock-payment.adapter.ts
+    telephony/
+      telephony.port.ts
+      vonage.adapter.ts          (étendre l'adaptateur recherche)
+      mock-telephony.adapter.ts
+    storage/
+      document-storage.port.ts
+      local.adapter.ts
+      s3.adapter.ts              (plus tard)
+
+  apps/api/src/inventory/
+    inventory.module.ts
+    inventory.service.ts
+
+  apps/api/src/rentals/
+    rentals.module.ts
+    rentals.service.ts
+    rentals.controller.ts
+    reservation-expiry.service.ts
+    renewal.service.ts
+
+  apps/api/src/checkout/
+    checkout.module.ts
+    checkout.service.ts
+    checkout.controller.ts
+
+  apps/api/src/payments/
+    payments.module.ts
+    payments.service.ts
+    payments.controller.ts
+    payment-webhook.controller.ts
+
+  apps/api/src/documents/
+    documents.module.ts
+    documents.service.ts
+    documents.controller.ts
+
+  apps/api/src/invoices/
+    invoices.module.ts
+    invoices.service.ts
+
+  apps/api/src/notifications/
+    notifications.module.ts
+    notifications.service.ts
+
+  apps/api/src/support/
+    support.module.ts
+    support.service.ts
+    support.controller.ts
+
+  apps/api/src/jobs/
+    jobs.module.ts
+    jobs.service.ts
+
+  apps/web/src/app/checkout/page.tsx
+  apps/web/src/app/checkout/retour/page.tsx
+  apps/web/src/app/account/numbers/[id]/page.tsx
+  apps/web/src/app/account/invoices/page.tsx
+  apps/web/src/app/admin/orders/page.tsx
+  apps/web/src/app/admin/payments/page.tsx
+  apps/web/src/app/admin/rentals/page.tsx
+  apps/web/src/app/admin/documents/page.tsx
+  apps/web/src/app/admin/integrations/page.tsx
+
+À modifier :
+  apps/api/src/app.module.ts          importer les nouveaux modules
+  apps/api/src/main.ts                rawBody, ValidationPipe, helmet
+  apps/api/src/admin/admin.controller.ts + service
+  apps/api/prisma/schema.prisma       champs commande/facturation
+  apps/api/prisma/migrations/         nouvelle migration
+  .env.example                        tous les champs externes
+  compose.yml                         variables + volumes documents
+  docs/architecture-and-roadmap.md    mettre à jour la feuille de route
+  README.md                           supprimer les conflits, recentrer
+
+Migrations/index recommandés :
+  - Index unique partiel sur NumberAssignment(phoneNumberId)
+    WHERE status IN ('RESERVED','PENDING_PAYMENT','PENDING_DOCUMENTATION',
+                     'ACTIVE','SUSPENDED')
+    => empêche la double attribution au niveau base.
+  - Transaction : checkoutUrl, expiresAt, failureCode, metadata.
+  - CustomerDocument : mimeType, sizeBytes, checksum, encryptionVersion.
+  - Customer : adresse de facturation, pays, TVA, téléphone.
+  - RentalSubscription : dates de grâce/résiliation si nécessaire.
+
+
+--------------------------------------------------------------------------------
+9. DÉCISIONS EXTERNES À PRENDRE (pas du code, mais bloquantes)
+--------------------------------------------------------------------------------
+[ ] Devise : EUR (catalogue actuel) ou XAF (CinetPay historique) ?
+    Recommandation : une devise par marché, stockée dans Transaction.currency.
+    Le montant doit toujours être vérifié côté serveur.
+
+[ ] Pays de vente : FR / BE / DE seulement, ou aussi le Cameroun ?
+    Le catalogue actuel ne gère que FR/BE/DE. CinetPay historique vise le
+    Cameroun. Il faut aligner le pays, la devise et le moyen de paiement.
+
+[ ] Moyens de paiement :
+    - Europe : carte bancaire, SEPA, PayPal ?
+    - Afrique : Orange Money / MTN via CinetPay ?
+    Le MVP actuel ne prévoit que CinetPay. Si les clients européens doivent
+    payer par carte, il faut ajouter un adaptateur carte en MVP1.
+
+[ ] Droits Vonage :
+    - Autorisation de sous-attribution/revente de numéros mobiles.
+    - Disponibilité réelle par pays.
+    - Capacités SMS/voix réellement activées sur le compte.
+    - Tarifs et frais d'installation.
+    Sans confirmation écrite, le catalogue doit rester fermé.
+
+[ ] KYC par pays :
+    - Quels documents, pour quels pays, pendant combien de temps.
+    - Qui valide, avec quel niveau de preuve.
+    - Conservation et suppression.
+
+[ ] CGV / remboursement / résiliation :
+    - Durée minimale, préavis, renouvellement automatique.
+    - Politique de remboursement.
+    - Mentions légales et TVA.
+
+[ ] Support :
+    - Qui répond, sous quel délai, avec quels outils.
+
+[ ] Hébergement :
+    - Domaine, HTTPS public (obligatoire pour les webhooks), PostgreSQL managé,
+      sauvegardes, supervision.
+
+
+--------------------------------------------------------------------------------
+10. DÉFINITION DE "SITE COMPLET POUR VENDRE" (à cocher avant ouverture)
+--------------------------------------------------------------------------------
+[ ] Un visiteur peut créer un compte et vérifier son e-mail.
+[ ] Un client peut rechercher FR/BE/DE et ne voir que des numéros mobiles
+    confirmés par le fournisseur.
+[ ] Un client peut réserver un numéro ; deux réservations simultanées ne
+    peuvent pas vendre le même numéro.
+[ ] Le prix est calculé côté serveur (installation + mois + taxes).
+[ ] Le client peut payer en mock, puis en CinetPay sandbox, puis en réel.
+[ ] Le webhook est vérifié, idempotent, et un rejeu ne double rien.
+[ ] Le numéro est acheté chez Vonage puis activé pour le client.
+[ ] Si Vonage échoue, la commande reste en erreur visible et rejouable.
+[ ] Les documents requis bloquent l'activation tant qu'ils ne sont pas validés.
+[ ] Une facture est créée et envoyée.
+[ ] Le client voit son numéro, son échéance et sa facture dans son compte.
+[ ] L'admin voit commandes, paiements, locations, documents et erreurs.
+[ ] Le renouvellement, la relance et la résiliation fonctionnent en test.
+[ ] Les e-mails partent via Brevo (ou l'outbox en dev).
+[ ] Aucun secret n'est présent dans Git, les logs ou l'admin.
+[ ] Les tests d'intégration et de concurrence passent en CI.
+[ ] Les pages légales et les règles pays sont validées.
+[ ] Les sauvegardes et la restauration ont été testées.
+
+
+--------------------------------------------------------------------------------
+11. RÉSULTATS DE VÉRIFICATION DU DÉPÔT (constatés aujourd'hui)
+--------------------------------------------------------------------------------
+- `npm run typecheck` : OK (API + Web).
+- `npm run test:schema` : 7/7 OK.
+- Tests d'intégration complets : non exécutés ici (PostgreSQL requis).
+- README.md : contient des marqueurs de conflit Git à corriger.
+- .env local : Brevo, CinetPay et Vonage ne sont pas renseignés.
+  MFA_ENCRYPTION_KEY est renseigné. Aucune valeur secrète n'est reproduite ici.
+- apps/api : aucun module paiement, location, document, facture, SMS ou voix.
+- apps/web : aucune page checkout, aucun bouton d'achat, aucune page facture.
+- backend/ : CinetPay et SMS existent, mais la location de numéros renvoie 503
+  et l'interface est une démonstration.
+- apps/mobile : lecture seule, aucun achat.
+
+Conclusion : le socle est solide et bien pensé (schéma, sécurité, admin,
+catalogue), mais le cœur commercial manque. Le chemin le plus court est de
+terminer MVP0 puis MVP1 sur apps/api + apps/web, sans ajouter de fonctionnalité
+hors sujet avant la première vente réelle.
+
+
+--------------------------------------------------------------------------------
+12. ORDRE RECOMMANDÉ, RÉSUMÉ
+--------------------------------------------------------------------------------
+1. MVP0 : une seule app, config typée, adaptateurs mock, admin intégrations.
+2. MVP1 : réserver → payer → acheter Vonage → activer → facturer → e-mails.
+3. Valider en mock, puis CinetPay sandbox, puis clés réelles.
+4. MVP2 : renouvellement, résiliation, factures, support, rapprochement.
+5. MVP3 : SMS et voix.
+6. MVP4 : sécurité, observabilité, CI/CD, sauvegardes, légal.
+7. Hors MVP : WhatsApp, carte/Stripe si non retenu, mobile complet, etc.
+
+Phrase à retenir :
+  "Tant que MVP1 n'est pas terminé, les clés Brevo/CinetPay/Vonage ne servent
+   à rien : il n'y a pas encore de tunnel de vente à brancher."
+
+================================================================================
+FIN DU DOCUMENT
+================================================================================

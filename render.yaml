@@ -1,0 +1,110 @@
+# Render deployment configuration for VNumber
+# Docs: https://render.com/docs/yaml-spec
+
+services:
+  # --- Next.js Frontend ---
+  - type: web
+    name: vnumber-web
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm install && npm run build --workspace @vnumber/web
+    startCommand: npm run start --workspace @vnumber/web
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_VERSION
+        value: 22.0.0
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: NODE_ENV
+        value: production
+
+  # --- NestJS API Backend ---
+  - type: web
+    name: vnumber-api
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm install && npm run build --workspace @vnumber/api && npx prisma generate
+    startCommand: npm run prisma:migrate:deploy --workspace @vnumber/api && npm run start --workspace @vnumber/api
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.0.0
+      - key: NODE_ENV
+        value: production
+      # Database — link to the PostgreSQL service below
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vnumber-db
+          property: connectionString
+      # Application URLs — update after deployment
+      - key: API_PUBLIC_URL
+        value: https://vnumber-api.onrender.com
+      - key: WEB_ORIGIN
+        value: https://vnumber-web.onrender.com
+      # Integration mode
+      - key: INTEGRATION_MODE
+        value: live
+      # Provider keys — add these in Render dashboard → Environment
+      - key: DIDWW_API_KEY
+        sync: false
+      - key: DIDWW_API_BASE_URL
+        value: https://api.didww.com/v3
+      - key: DIDWW_AUTH_URL
+        value: https://auth.didww.com/token
+      - key: DIDWW_SMS_OUT_BASE_URL
+        value: https://us.sms-out.didww.com
+      - key: DIDWW_SMS_OUT_USERNAME
+        sync: false
+      - key: DIDWW_SMS_OUT_PASSWORD
+        sync: false
+      - key: DIDWW_CALLBACK_SECRET
+        sync: false
+      - key: DIDWW_SMS_TRUNK_ID
+        sync: false
+      - key: PVACODES_API_KEY
+        sync: false
+      - key: PVACODES_BASE_URL
+        value: https://beta.pvacodes.com/app/api.php
+      - key: CINETPAY_API_KEY
+        sync: false
+      - key: CINETPAY_API_PASSWORD
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      # Encryption keys — generate with: openssl rand -base64 32
+      - key: MFA_ENCRYPTION_KEY
+        generateValue: true
+      - key: OTP_ENCRYPTION_KEY
+        generateValue: true
+      - key: DOCUMENT_ENCRYPTION_KEY
+        generateValue: true
+      - key: PROVIDER_KEYS_ENCRYPTION_KEY
+        generateValue: true
+      # Storage
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: STORAGE_BUCKET
+        sync: false
+      - key: STORAGE_ENDPOINT
+        sync: false
+      - key: STORAGE_REGION
+        sync: false
+      - key: STORAGE_ACCESS_KEY_ID
+        sync: false
+      - key: STORAGE_SECRET_ACCESS_KEY
+        sync: false
+
+# --- PostgreSQL Database ---
+databases:
+  - name: vnumber-db
+    plan: free
+    databaseName: vnumber
+    user: vnumber

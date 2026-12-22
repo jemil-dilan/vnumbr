@@ -1,0 +1,5 @@
+.env
+.expo/
+android/
+ios/
+web-build/

@@ -1,0 +1,982 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum NumberStatus {
+  AVAILABLE
+  RESERVED
+  PENDING_PAYMENT
+  PENDING_DOCUMENTATION
+  ACTIVE
+  PAUSED
+  SUSPENDED
+  EXPIRED
+  CANCELLED
+  RELEASED
+}
+
+enum NumberType {
+  MOBILE
+}
+
+enum InventoryStatus {
+  AVAILABLE
+  UNAVAILABLE
+  UNKNOWN
+}
+
+enum RentalStatus {
+  PENDING_PAYMENT
+  PENDING_DOCUMENTATION
+  PROVISIONING
+  ACTIVE
+  PAYMENT_DUE
+  SUSPENDED
+  EXPIRED
+  CANCELLED
+  FAILED
+  RELEASED
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum DocumentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum VerificationCaseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+enum UserStatus {
+  ACTIVE
+  PENDING_VERIFICATION
+  SUSPENDED
+}
+
+enum VerificationPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum OrderKind {
+  INSTANT
+  RENTAL
+}
+
+enum OrderStatus {
+  AWAITING_PAYMENT
+  PAID
+  PROVISIONING
+  FULFILLED
+  FAILED
+  CANCELLED
+  EXPIRED
+  REFUNDED
+}
+
+enum OrderItemKind {
+  INSTANT_NUMBER
+  RENTAL_SETUP
+  RENTAL_PERIOD
+  ADJUSTMENT
+}
+
+enum InstantOrderStatus {
+  PENDING
+  NUMBER_ASSIGNED
+  CODE_RECEIVED
+  CANCELLED
+  EXPIRED
+  FAILED
+}
+
+enum WalletEntryType {
+  TOP_UP
+  RESERVE
+  CAPTURE
+  RELEASE
+  REFUND
+  DEBIT
+  ADJUSTMENT
+  CONVERT_IN
+  CONVERT_OUT
+}
+
+enum PaymentPurpose {
+  ORDER
+  TOP_UP
+  RENEWAL
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  VOID
+}
+
+enum EmailDeliveryStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+
+enum SupportTicketStatus {
+  OPEN
+  ANSWERED
+  RESOLVED
+  CLOSED
+}
+
+enum SupportAuthorRole {
+  CUSTOMER
+  ADMIN
+}
+
+enum BlocklistKind {
+  COUNTRY
+  APP
+}
+
+enum AbuseFlagStatus {
+  OPEN
+  REVIEWED
+}
+
+enum PriceRuleProduct {
+  INSTANT
+  RENTAL
+}
+
+model User {
+  id                        String                 @id @default(uuid()) @db.Uuid
+  email                     String                 @unique
+  passwordHash              String
+  name                      String
+  status                    UserStatus             @default(PENDING_VERIFICATION)
+  emailVerifiedAt           DateTime?
+  mfaEnabled                Boolean                @default(false)
+  mfaSecretEncrypted        String?
+  mfaPendingSecretEncrypted String?
+  mfaRecoveryCodeHashes     String[]               @default([])
+  mfaLastTotpStep           Int?
+  createdAt                 DateTime               @default(now())
+  updatedAt                 DateTime               @updatedAt
+  memberships               Membership[]
+  globalRoles               GlobalRoleAssignment[]
+  auditLogs                 AuditLog[]
+  documentsReviewed         CustomerDocument[]     @relation("DocumentReviewer")
+  verificationCasesDecided  VerificationCase[]     @relation("VerificationCaseDecider")
+  sessions                  Session[]
+  verificationTokens        VerificationToken[]
+}
+
+model Customer {
+  id                String               @id @default(uuid()) @db.Uuid
+  name              String
+  status            AccountStatus        @default(ACTIVE)
+  billingEmail      String?
+  billingName       String?
+  billingAddress    String?
+  billingCity       String?
+  billingPostalCode String?
+  billingVatId      String?
+  billingPhone      String?
+  countryCode       String?              @db.VarChar(2)
+  /**
+   * Dashboard display currency; falls back to the first supported currency.
+   */
+  preferredCurrency String?              @db.VarChar(3)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  memberships       Membership[]
+  assignments       NumberAssignment[]
+  rentals           RentalSubscription[]
+  wallets           Wallet[]
+  orders            Order[]
+  instantOrders     InstantOrder[]
+  payments          Payment[]
+  invoices          Invoice[]
+  documents         CustomerDocument[]
+  verificationCases VerificationCase[]
+  notifications     Notification[]
+  emails            EmailOutbox[]
+  supportTickets    SupportTicket[]
+  abuseFlags        AbuseFlag[]
+  auditLogs         AuditLog[]
+
+  @@index([status, createdAt])
+}
+
+model Role {
+  id                String                 @id @default(uuid()) @db.Uuid
+  name              String                 @unique
+  permissions       RolePermission[]
+  globalAssignments GlobalRoleAssignment[]
+  memberships       Membership[]
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique
+  description String
+  roles       RolePermission[]
+}
+
+model GlobalRoleAssignment {
+  userId    String   @db.Uuid
+  roleId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model Membership {
+  userId     String   @db.Uuid
+  customerId String   @db.Uuid
+  roleId     String   @db.Uuid
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, customerId])
+  @@index([customerId, roleId])
+}
+
+model Session {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @db.Uuid
+  activeCustomerId   String?   @db.Uuid
+  adminMfaVerifiedAt DateTime?
+  tokenHash          String    @unique @db.Char(64)
+  expiresAt          DateTime
+  revokedAt          DateTime?
+  userAgent          String?
+  ipAddress          String?
+  createdAt          DateTime  @default(now())
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([activeCustomerId])
+}
+
+model VerificationToken {
+  id         String              @id @default(uuid()) @db.Uuid
+  userId     String              @db.Uuid
+  tokenHash  String              @unique @db.Char(64)
+  purpose    VerificationPurpose
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime            @default(now())
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, expiresAt])
+}
+
+model AuthRateLimit {
+  key             String   @id @db.Char(64)
+  attempts        Int      @default(0)
+  windowExpiresAt DateTime
+  updatedAt       DateTime @updatedAt
+
+  @@index([windowExpiresAt])
+}
+
+model Provider {
+  id            String                @id @default(uuid()) @db.Uuid
+  name          String                @unique
+  enabled       Boolean               @default(false)
+  accounts      ProviderAccount[]
+  numbers       ProviderNumber[]
+  catalogItems  ProviderCatalogItem[]
+  instantOrders InstantOrder[]
+  webhooks      ProviderWebhook[]
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+}
+
+model ProviderAccount {
+  id                String   @id @default(uuid()) @db.Uuid
+  providerId        String   @db.Uuid
+  environment       String
+  externalAccountId String?
+  secretRef         String
+  enabled           Boolean  @default(false)
+  provider          Provider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([providerId, environment, externalAccountId])
+  @@index([providerId, enabled])
+}
+
+model ProviderCatalogItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  providerId    String   @db.Uuid
+  externalId    String
+  countryCode   String   @db.VarChar(2)
+  countryName   String
+  appName       String
+  providerPrice Decimal  @db.Decimal(12, 2)
+  currency      String   @db.VarChar(3)
+  enabled       Boolean  @default(false)
+  metadata      Json     @default("{}")
+  lastSyncedAt  DateTime
+  provider      Provider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([providerId, externalId])
+  @@index([countryCode, appName, enabled])
+  @@index([lastSyncedAt])
+}
+
+model ProviderNumber {
+  id                   String          @id @default(uuid()) @db.Uuid
+  providerId           String          @db.Uuid
+  providerNumberId     String
+  providerSkuId        String?
+  phoneE164            String
+  countryCode          String          @db.VarChar(2)
+  providerType         String
+  capabilities         Json
+  availability         InventoryStatus
+  monthlyCost          Decimal?        @db.Decimal(12, 2)
+  setupCost            Decimal?        @db.Decimal(12, 2)
+  currency             String?         @db.VarChar(3)
+  registrationRequired Boolean         @default(false)
+  lastSyncedAt         DateTime
+  provider             Provider        @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  phoneNumber          PhoneNumber?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  @@unique([providerId, providerNumberId])
+  @@index([countryCode, providerType, availability, lastSyncedAt])
+}
+
+model PhoneNumber {
+  id               String             @id @default(uuid()) @db.Uuid
+  providerNumberId String             @unique @db.Uuid
+  phoneE164        String             @unique
+  countryCode      String             @db.VarChar(2)
+  type             NumberType
+  capabilities     Json
+  status           NumberStatus       @default(AVAILABLE)
+  providerNumber   ProviderNumber     @relation(fields: [providerNumberId], references: [id], onDelete: Restrict)
+  assignments      NumberAssignment[]
+  inboundMessages  InboundMessage[]
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([countryCode, type, status])
+}
+
+model InboundMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  phoneNumberId  String   @db.Uuid
+  direction      String   @db.VarChar(10) // INBOUND only for now
+  fromE164       String?
+  toE164         String
+  body           String   @db.Text
+  providerRef    String?  // DIDWW message ID if provided
+  receivedAt     DateTime @default(now())
+  readAt         DateTime?
+  phoneNumber    PhoneNumber @relation(fields: [phoneNumberId], references: [id], onDelete: Restrict)
+
+  @@index([phoneNumberId, receivedAt])
+  @@index([toE164, receivedAt])
+}
+
+model NumberAssignment {
+  id                   String               @id @default(uuid()) @db.Uuid
+  customerId           String               @db.Uuid
+  phoneNumberId        String               @db.Uuid
+  status               NumberStatus         @default(RESERVED)
+  reservationExpiresAt DateTime?
+  assignedAt           DateTime?
+  releasedAt           DateTime?
+  customer             Customer             @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  phoneNumber          PhoneNumber          @relation(fields: [phoneNumberId], references: [id], onDelete: Restrict)
+  rentals              RentalSubscription[]
+  supportTickets       SupportTicket[]
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  @@unique([id, customerId])
+  @@index([customerId, status])
+  @@index([phoneNumberId, status])
+  @@index([status, reservationExpiresAt])
+}
+
+model Order {
+  id                String              @id @default(uuid()) @db.Uuid
+  orderNumber       String              @unique
+  customerId        String              @db.Uuid
+  kind              OrderKind
+  status            OrderStatus         @default(AWAITING_PAYMENT)
+  currency          String              @db.VarChar(3)
+  subtotal          Decimal             @db.Decimal(12, 2)
+  tax               Decimal             @default(0) @db.Decimal(12, 2)
+  total             Decimal             @db.Decimal(12, 2)
+  provider          String?
+  providerReference String?
+  idempotencyKey    String              @unique
+  expiresAt         DateTime?
+  paidAt            DateTime?
+  fulfilledAt       DateTime?
+  metadata          Json                @default("{}")
+  customer          Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  items             OrderItem[]
+  payments          Payment[]
+  instantOrder      InstantOrder?
+  rental            RentalSubscription?
+  invoices          Invoice[]
+  orderEvents       OrderEvent[]
+  supportTickets    SupportTicket[]
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@unique([id, customerId])
+  @@index([customerId, status, createdAt])
+  @@index([kind, status, expiresAt])
+}
+
+model OrderEvent {
+  id         String       @id @default(uuid()) @db.Uuid
+  orderId    String       @db.Uuid
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  actorId    String?      @db.Uuid
+  detail     Json         @default("{}")
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt  DateTime     @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+model OrderItem {
+  id           String        @id @default(uuid()) @db.Uuid
+  orderId      String        @db.Uuid
+  kind         OrderItemKind
+  description  String
+  quantity     Int           @default(1)
+  unitAmount   Decimal       @db.Decimal(12, 2)
+  totalAmount  Decimal       @db.Decimal(12, 2)
+  providerCost Decimal?      @db.Decimal(12, 2)
+  currency     String        @db.VarChar(3)
+  metadata     Json          @default("{}")
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt    DateTime      @default(now())
+
+  @@index([orderId])
+}
+
+model InstantOrder {
+  id                    String             @id @default(uuid()) @db.Uuid
+  orderId               String             @unique @db.Uuid
+  customerId            String             @db.Uuid
+  providerId            String?            @db.Uuid
+  countryCode           String?            @db.VarChar(2)
+  countryName           String
+  appName               String
+  providerOrderId       String?
+  phoneE164             String?
+  status                InstantOrderStatus @default(PENDING)
+  codeCiphertext        String?
+  codeReceivedAt        DateTime?
+  timeoutAt             DateTime
+  failureCode           String?
+  pollAttempts          Int                @default(0)
+  nextPollAt            DateTime?
+  lastPolledAt          DateTime?
+  provisioningStartedAt DateTime?
+  order                 Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customer              Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  provider              Provider?          @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  @@index([customerId, status, createdAt])
+  @@index([providerId, providerOrderId])
+  @@index([status, timeoutAt])
+  @@index([status, nextPollAt])
+}
+
+model RentalSubscription {
+  id                    String           @id @default(uuid()) @db.Uuid
+  customerId            String           @db.Uuid
+  assignmentId          String           @db.Uuid
+  orderId               String?          @unique @db.Uuid
+  status                RentalStatus     @default(PENDING_PAYMENT)
+  price                 Decimal          @db.Decimal(12, 2)
+  setupAmount           Decimal          @default(0) @db.Decimal(12, 2)
+  currency              String           @db.VarChar(3)
+  termMonths            Int              @default(1)
+  providerOrderId       String?
+  providerDidId         String?
+  provisioningStartedAt DateTime?
+  lastPolledAt          DateTime?
+  nextPollAt            DateTime?
+  pollAttempts          Int              @default(0)
+  failureCode           String?
+  periodStart           DateTime?
+  periodEnd             DateTime?
+  graceEndsAt           DateTime?
+  cancelAtPeriodEnd     Boolean          @default(false)
+  cancelRequestedAt     DateTime?
+  releaseAt             DateTime?
+  renewalLeaseAt        DateTime?
+  renewalReminderFor    DateTime?
+  renewalAttempts       Int              @default(0)
+  lastRenewedAt         DateTime?
+  lastRenewalError      String?
+  customer              Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  assignment            NumberAssignment @relation(fields: [assignmentId, customerId], references: [id, customerId], onDelete: Restrict)
+  order                 Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  payments              Payment[]
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  @@unique([id, customerId])
+  @@index([customerId, status, periodEnd])
+  @@index([assignmentId, status])
+  @@index([status, nextPollAt])
+  @@index([status, periodEnd])
+}
+
+model Wallet {
+  id         String         @id @default(uuid()) @db.Uuid
+  customerId String         @db.Uuid
+  currency   String         @default("EUR") @db.VarChar(3)
+  available  Decimal        @default(0) @db.Decimal(12, 2)
+  reserved   Decimal        @default(0) @db.Decimal(12, 2)
+  version    Int            @default(0)
+  customer   Customer       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  ledger     WalletLedger[]
+  payments   Payment[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@unique([customerId])
+  @@index([customerId])
+}
+
+model WalletLedger {
+  id               String          @id @default(uuid()) @db.Uuid
+  walletId         String          @db.Uuid
+  type             WalletEntryType
+  amount           Decimal         @db.Decimal(12, 2)
+  availableAfter   Decimal         @db.Decimal(12, 2)
+  reservedAfter    Decimal         @db.Decimal(12, 2)
+  referenceType    String?
+  referenceId      String?
+  idempotencyKey   String          @unique
+  originalCurrency String?         @db.VarChar(3)
+  originalAmount   Decimal?        @db.Decimal(12, 2)
+  fxRate           Decimal?        @db.Decimal(18, 6)
+  wallet           Wallet          @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  createdAt        DateTime        @default(now())
+
+  @@index([walletId, createdAt])
+  @@index([referenceType, referenceId])
+}
+
+model Payment {
+  id                String              @id @default(uuid()) @db.Uuid
+  customerId        String              @db.Uuid
+  orderId           String?             @db.Uuid
+  walletId          String?             @db.Uuid
+  rentalId          String?             @db.Uuid
+  purpose           PaymentPurpose      @default(ORDER)
+  provider          String
+  providerReference String?
+  idempotencyKey    String              @unique
+  status            PaymentStatus       @default(PENDING)
+  amount            Decimal             @db.Decimal(12, 2)
+  currency          String              @db.VarChar(3)
+  method            String
+  failureCode       String?
+  metadata          Json                @default("{}")
+  customer          Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  order             Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  wallet            Wallet?             @relation(fields: [walletId], references: [id], onDelete: SetNull)
+  rental            RentalSubscription? @relation(fields: [rentalId, customerId], references: [id, customerId], onDelete: Restrict)
+  invoice           Invoice?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@unique([provider, providerReference])
+  @@unique([id, customerId])
+  @@index([customerId, status, createdAt])
+  @@index([orderId])
+  @@index([walletId, createdAt])
+}
+
+model Invoice {
+  id            String        @id @default(uuid()) @db.Uuid
+  customerId    String        @db.Uuid
+  paymentId     String?       @unique @db.Uuid
+  orderId       String?       @db.Uuid
+  invoiceNumber String        @unique
+  status        InvoiceStatus @default(ISSUED)
+  total         Decimal       @db.Decimal(12, 2)
+  currency      String        @db.VarChar(3)
+  lines         Json          @default("[]")
+  pdfKey        String?
+  dueAt         DateTime?
+  paidAt        DateTime?
+  issuedAt      DateTime      @default(now())
+  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  payment       Payment?      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  order         Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([customerId, issuedAt])
+  @@index([orderId])
+}
+
+/// Gapless per-fiscal-year invoice counter (D-013). The row is locked FOR
+/// UPDATE inside the transaction that inserts the invoice, so a rollback
+/// reverts both the counter and the invoice: no gaps, no duplicates.
+model InvoiceSequence {
+  fiscalYear Int      @id
+  lastNumber Int      @default(0)
+  updatedAt  DateTime @updatedAt
+}
+
+/// Admin-editable platform text (D-013: legal mentions without a code change).
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedBy String?  @db.Uuid
+  updatedAt DateTime @updatedAt
+}
+
+model PaymentWebhook {
+  id             String        @id @default(uuid()) @db.Uuid
+  provider       String
+  eventId        String
+  payload        Json
+  signatureValid Boolean       @default(false)
+  status         WebhookStatus @default(RECEIVED)
+  attempts       Int           @default(0)
+  nextRetryAt    DateTime?
+  receivedAt     DateTime      @default(now())
+  processedAt    DateTime?
+  error          String?
+
+  @@unique([provider, eventId])
+  @@index([status, nextRetryAt])
+  @@index([receivedAt])
+}
+
+model ProviderWebhook {
+  id             String        @id @default(uuid()) @db.Uuid
+  providerId     String        @db.Uuid
+  eventId        String
+  payload        Json
+  signatureValid Boolean       @default(false)
+  status         WebhookStatus @default(RECEIVED)
+  attempts       Int           @default(0)
+  nextRetryAt    DateTime?
+  receivedAt     DateTime      @default(now())
+  processedAt    DateTime?
+  error          String?
+  provider       Provider      @relation(fields: [providerId], references: [id], onDelete: Restrict)
+
+  @@unique([providerId, eventId])
+  @@index([status, nextRetryAt])
+  @@index([receivedAt])
+}
+
+model CustomerDocument {
+  id                String            @id @default(uuid()) @db.Uuid
+  customerId        String            @db.Uuid
+  countryCode       String            @db.VarChar(2)
+  documentType      String
+  storageKey        String
+  storageDriver     String            @default("s3")
+  mimeType          String?
+  sizeBytes         Int?
+  checksum          String?
+  encryptionVersion Int               @default(1)
+  status            DocumentStatus    @default(PENDING)
+  expiresAt         DateTime?
+  reviewedById      String?           @db.Uuid
+  reviewedAt        DateTime?
+  rejectionReason   String?
+  customer          Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  reviewedBy        User?             @relation("DocumentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  verificationCase  VerificationCase? @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  caseId            String?           @db.Uuid
+  createdAt         DateTime          @default(now())
+
+  @@index([customerId, status, expiresAt])
+  @@index([caseId, status])
+}
+
+/// KYC verification case opened for one customer when a selected rental
+/// number's DID group requires registration (D-007). One case per
+/// (customer, country, provider). `requiredDocumentTypes` is the VNumber
+/// internal checklist (identity + address proof), not a provider contract.
+model VerificationCase {
+  id                    String                 @id @default(uuid()) @db.Uuid
+  customerId            String                 @db.Uuid
+  countryCode           String                 @db.VarChar(2)
+  providerName          String
+  requiredDocumentTypes String[]
+  status                VerificationCaseStatus @default(PENDING)
+  decidedById           String?                @db.Uuid
+  decidedAt             DateTime?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  customer              Customer               @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  decidedBy             User?                  @relation("VerificationCaseDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  documents             CustomerDocument[]
+
+  @@unique([customerId, countryCode, providerName])
+  @@index([customerId, status])
+  @@index([status, createdAt])
+}
+
+model CountryRule {
+  countryCode                    String    @id @db.VarChar(2)
+  callingCode                    String
+  enabled                        Boolean   @default(false)
+  commercialApprovalReference    String?
+  commercialApprovedAt           DateTime?
+  regulatoryApprovedAt           DateTime?
+  providerCapabilitiesVerifiedAt DateTime?
+  allowedNumberTypes             Json
+  requiredDocuments              Json
+  smsRules                       Json
+  voiceRules                     Json
+  rentalRules                    Json
+  reviewedAt                     DateTime?
+  reviewedBy                     String?
+  updatedAt                      DateTime  @updatedAt
+}
+
+model PriceRule {
+  id            String           @id @default(uuid()) @db.Uuid
+  product       PriceRuleProduct
+  countryCode   String           @db.VarChar(2)
+  provider      String
+  currency      String           @db.VarChar(3)
+  markupPercent Decimal          @default(0) @db.Decimal(6, 2)
+  fixedFee      Decimal          @default(0) @db.Decimal(12, 2)
+  minimumMargin Decimal?         @db.Decimal(12, 2)
+  rounding      String           @default("NONE")
+  taxPercent    Decimal          @default(0) @db.Decimal(5, 2)
+  enabled       Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@unique([product, countryCode, provider, currency])
+  @@index([product, countryCode, enabled])
+  @@index([currency, enabled])
+}
+
+model FxRate {
+  id            String    @id @default(uuid()) @db.Uuid
+  baseCurrency  String    @db.VarChar(3)
+  quoteCurrency String    @db.VarChar(3)
+  rate          Decimal   @db.Decimal(18, 8)
+  source        String    @default("MANUAL")
+  effectiveAt   DateTime
+  expiresAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([baseCurrency, quoteCurrency, effectiveAt])
+  @@index([baseCurrency, quoteCurrency, effectiveAt])
+}
+
+model Notification {
+  id         String    @id @default(uuid()) @db.Uuid
+  customerId String    @db.Uuid
+  kind       String
+  title      String
+  body       String
+  readAt     DateTime?
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId, readAt, createdAt])
+}
+
+/// Durable transactional-email queue (M6-04). A row is written in the same
+/// transaction as the business event, then a worker claims it with a lease,
+/// sends it through EMAIL_PORT and retries with exponential backoff. Contents
+/// are rendered at enqueue time so a retry never changes what was promised.
+model EmailOutbox {
+  id                String              @id @default(uuid()) @db.Uuid
+  customerId        String?             @db.Uuid
+  recipient         String
+  template          String
+  subject           String
+  html              String
+  text              String
+  status            EmailDeliveryStatus @default(PENDING)
+  attempts          Int                 @default(0)
+  nextAttemptAt     DateTime            @default(now())
+  lockedAt          DateTime?
+  lastError         String?
+  providerMessageId String?
+  sentAt            DateTime?
+  customer          Customer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([customerId, createdAt])
+  @@index([template, createdAt])
+}
+
+model SupportTicket {
+  id            String              @id @default(uuid()) @db.Uuid
+  customerId    String              @db.Uuid
+  reference     String              @unique @db.VarChar(16)
+  subject       String
+  status        SupportTicketStatus @default(OPEN)
+  orderId       String?             @db.Uuid
+  numberId      String?             @db.Uuid
+  lastMessageAt DateTime            @default(now())
+  customer      Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  order         Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  number        NumberAssignment?   @relation(fields: [numberId], references: [id], onDelete: SetNull)
+  messages      SupportMessage[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([customerId, status, lastMessageAt])
+  @@index([status, lastMessageAt])
+}
+
+/// One message in a support thread. `authorId` is the user who wrote it; the
+/// role is stored separately so the thread renders correctly even if the user
+/// is removed later. Bodies are plain text, never HTML.
+model SupportMessage {
+  id         String            @id @default(uuid()) @db.Uuid
+  ticketId   String            @db.Uuid
+  authorRole SupportAuthorRole
+  authorId   String?           @db.Uuid
+  body       String
+  ticket     SupportTicket     @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  createdAt  DateTime          @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+model AuditLog {
+  id         String    @id @default(uuid()) @db.Uuid
+  customerId String?   @db.Uuid
+  actorId    String?   @db.Uuid
+  action     String
+  targetType String
+  targetId   String?
+  metadata   Json
+  ipAddress  String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  actor      User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+}
+
+/// D-011 guardrail: a country or app name that must not be sold. Managed by
+/// admins (`/admin/guardrails`); enforced on every order creation.
+model BlocklistEntry {
+  id        String        @id @default(uuid()) @db.Uuid
+  kind      BlocklistKind
+  /// Two-letter country code (kind COUNTRY) or app name (kind APP, compared
+  /// case-insensitively by the service).
+  value     String        @db.VarChar(64)
+  reason    String
+  enabled   Boolean       @default(true)
+  createdAt DateTime      @default(now())
+
+  @@unique([kind, value])
+  @@index([kind, enabled])
+}
+
+/// D-011 guardrail: a customer automatically flagged for manual review after
+/// crossing a spend/volume threshold. Admins resolve the flag after review.
+model AbuseFlag {
+  id         String          @id @default(uuid()) @db.Uuid
+  customerId String          @db.Uuid
+  reason     String
+  detail     Json            @default("{}")
+  status     AbuseFlagStatus @default(OPEN)
+  createdAt  DateTime        @default(now())
+  resolvedAt DateTime?
+  customer   Customer        @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([customerId, status])
+  @@index([status, createdAt])
+}
+
+/// D-017: a provider secret (API key, webhook secret) entered by an admin in
+/// the integrations screen and encrypted at rest with AES-256-GCM
+/// (PROVIDER_KEYS_ENCRYPTION_KEY). The plaintext never leaves the server:
+/// the admin UI shows only configured/missing state, never a value.
+model ProviderCredential {
+  id         String   @id @default(uuid()) @db.Uuid
+  /// Integration name from INTEGRATION_DEFINITIONS (cinetpay, stripe, ...).
+  provider   String   @db.VarChar(32)
+  /// Environment variable name this stored secret replaces.
+  variable   String   @db.VarChar(64)
+  /// iv.tag.ciphertext, base64url parts (same encoding as the MFA secret).
+  ciphertext String
+  updatedBy  String?  @db.Uuid
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([provider, variable])
+  @@index([provider])
+}

@@ -1,0 +1,31 @@
+{
+  "name": "vnumber-platform",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace @vnumber/api run start:dev",
+    "dev:web": "npm --workspace @vnumber/web run dev",
+    "build": "npm run build --workspaces --if-present",
+    "pretypecheck": "npm --workspace @vnumber/api run prisma:generate",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint apps/api/src apps/web/src",
+    "test": "npm --workspace @vnumber/api run test",
+    "test:api": "npm --workspace @vnumber/api test",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "verify": "npm run check:secrets && npm run typecheck && npm run lint && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.0.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.0.0",
+    "typescript-eslint": "^8.74.0"
+  },
+  "dependencies": {
+    "motion": "^15.0.3"
+  }
+}

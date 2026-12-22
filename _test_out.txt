@@ -1,0 +1,153 @@
+npm notice run @vnumber/api@0.1.0 test
+npm notice run npm run test:schema && tsc -p tsconfig.test.json && node --test dist-test/test/*.test.js
+npm notice run @vnumber/api@0.1.0 test:schema
+npm notice run node --test test/schema-contract.test.mjs
+✔ schema includes the account, catalog, order, wallet and audit models (5.6971ms)
+✔ authentication records store token hashes and bounded expiry metadata (1.7167ms)
+✔ commercial number records can represent mobile numbers only (6.2275ms)
+✔ country catalog release requires separate commercial, regulatory, and provider approvals (1.067ms)
+✔ number and rental enums contain the requested lifecycle states (1.0055ms)
+✔ money is stored as decimal amounts with an ISO currency (0.9947ms)
+✔ wallet, order and ledger identifiers are idempotent per scope (0.8708ms)
+✔ orders cover both products and snapshots item pricing (1.1015ms)
+✔ tenant-owned commercial records keep customer ownership in the schema (1.9066ms)
+✔ child records use composite foreign keys to prevent cross-customer links (1.4784ms)
+✔ a partial unique index blocks two active assignments for one number (60.7334ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 844.3033
+◇ injected env (26) from ..\..\.env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+✔ admin integration status and test endpoint expose names only (14296.1205ms)
+◇ injected env (26) from ..\..\.env // tip: ⌘ enable debugging { debug: true }
+✔ global administrators must enroll TOTP and use TOTP or one-time recovery codes for login (19139.9186ms)
+◇ injected env (26) from ..\..\.env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+✖ admin dashboard, customer search, audited status controls, and support read-only permissions (4998.4841ms)
+◇ injected env (26) from ..\..\.env // tip: ◈ encrypted .env [www.dotenvx.com]
+✖ registration requires verification, then login issues a revocable tenant session (11230.1912ms)
+✔ mock mode starts without any provider credential (34.8201ms)
+✔ invalid modes and non-absolute origins are rejected with names only (52.7834ms)
+✔ encryption keys must decode to exactly 32 bytes when present (1.8421ms)
+✔ production refuses missing encryption and live provider variable names (1.4424ms)
+✔ production live configuration passes when every required name is present (1.0035ms)
+✔ production rejects mock sales and requires a complete payment provider for live (2.1764ms)
+✔ storage requirements follow the selected driver (0.7465ms)
+✔ status payloads expose variable names but never values (0.5455ms)
+✔ getCatalog parses DIDWW countries, mobile groups, SKUs, capabilities and registration (250.7498ms)
+✔ did_group pagination follows links on the configured environment only (13.5117ms)
+✔ the bearer token is cached in memory, renewed before expiry, and never logged (45.0049ms)
+✔ a 401 from the API renews the token once and retries the request (8.601ms)
+✔ available_dids being disabled is reported, not invented (5.3342ms)
+✔ provider failures use safe, typed errors (6.4424ms)
+✔ searchNumbers filters the catalogue and provisioning stays stubbed until M5 (42.8084ms)
+◇ injected env (26) from ..\..\.env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPrismaModule dependencies initialized[39m[38;5;3m +216ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMockIntegrationsModule dependencies initialized[39m[38;5;3m +8ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +6ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCustomerModule dependencies initialized[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mWalletModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAdminModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPricingModule dependencies initialized[39m[38;5;3m +9ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mOrdersModule dependencies initialized[39m[38;5;3m +12ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPaymentsModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCatalogModule dependencies initialized[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mHealthController {/api/v1}:[39m[38;5;3m +20ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/health, GET} route[39m[38;5;3m +29ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuthController {/api/v1/auth}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/auth/register, POST} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/auth/resend-verification, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/auth/verify-email, POST} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/auth/request-password-reset, POST} route[39m[38;5;3m +9ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/auth/reset-password, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/auth/login, POST} route[39m[38;5;3m +13ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/auth/mobile/login, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/auth/logout, POST} route[39m[38;5;3m +4ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/auth/admin-mfa/setup, POST} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/auth/admin-mfa/confirm, POST} route[39m[38;5;3m +3ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/auth/me, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/auth/select-customer, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAdminController {/api/v1/admin}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/dashboard, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/countries, GET} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/integrations/status, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/integrations/:name/test, POST} route[39m[38;5;3m +3ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/countries/:countryCode, PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/customers, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/customers/:customerId/status, PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/users/:userId/status, PATCH} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/payments, GET} route[39m[38;5;3m +90ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/payments/:paymentId, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/webhooks, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/webhooks/:webhookId, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/webhooks/:webhookId/requeue, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCustomerController {/api/v1/customer}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/customer/dashboard, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mWalletController {/api/v1/wallet}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/wallet/ledger, GET} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/wallet, GET} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPaymentsController {/api/v1/payments}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/payments/methods, GET} route[39m[38;5;3m +3ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/payments/top-up, POST} route[39m[38;5;3m +91ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/payments/:paymentId/verify, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/payments/:paymentId, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPaymentWebhooksController {/api/v1/payments/webhooks}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/payments/webhooks/:provider, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAdminInstantCatalogController {/api/v1/admin/catalog/instant}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/catalog/instant, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/catalog/instant/sync, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/catalog/instant/items/:itemId, PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAdminRentalCatalogController {/api/v1/admin/catalog/rental}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/catalog/rental, GET} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/catalog/rental/sync, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mInstantCatalogController {/api/v1/catalog/instant}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/catalog/instant/countries, GET} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/catalog/instant/services, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/catalog/instant/quote, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mRentalCatalogController {/api/v1/catalog/rental}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/catalog/rental/countries, GET} route[39m[38;5;3m +7ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/catalog/rental/numbers, GET} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/catalog/rental/quote, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPricingController {/api/v1/pricing}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/pricing/quote, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAdminPricingController {/api/v1/admin/pricing}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/pricing/rules, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/pricing/rules, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/pricing/rules/:ruleId, PATCH} route[39m[38;5;3m +50ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/pricing/fx, GET} route[39m[38;5;3m +3ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/pricing/fx, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/pricing/fx/:rateId/expire, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/pricing/instant-items, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/pricing/rental-numbers, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mOrdersController {/api/v1/orders}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/orders, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/orders/:orderId, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/orders/instant, POST} route[39m[38;5;3m +8ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/orders/rental, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/orders/:orderId/pay, POST} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAdminOrdersController {/api/v1/admin/orders}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/orders, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/orders/:orderId, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:26 AM [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/admin/orders/:orderId/cancel, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6712  - [39m12/07/2026, 2:16:27 AM [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +450ms[39m
+✔ health endpoint reports the API as available (502.5839ms)
+◇ injected env (26) from ..\..\.env // tip: ⌁ auth for agents [www.vestauth.com]
+✖ sync creates the whole PVACodes catalogue disabled, then updates it idempotently (1364.0437ms)
+✖ a provider item that disappears is disabled and reported stale, never deleted (1.7617ms)
+✖ an empty or failed provider response never rewrites the catalogue (0.3841ms)
+✖ catalogue mutations are role-guarded and audit their actor (0.1935ms)
+✖ D:\clients projects\vnumber\apps\api\dist-test\test\instant-catalog-sync.test.js (299.4657ms)
+◇ injected env (26) from ..\..\.env // tip: ⌘ override existing { override: true }
+✖ countries lists only enabled, priced inventory with its cheapest price (1391.1293ms)
+✖ services returns priced items sorted by price with no provider cost (329.6183ms)
+✖ services rejects a malformed country, an unsupported currency and an empty country (203.19ms)
+✖ quote returns the server price and rejects a tampered expected total (295.9454ms)
+✖ a country without priced inventory is absent from the list (407.7348ms)
+✖ the public catalogue endpoints work without a session (204.8801ms)
+✖ the rate limiter blocks a client after its window budget (199.1935ms)
+✖ D:\clients projects\vnumber\apps\api\dist-test\test\instant-catalog.test.js (156.7824ms)

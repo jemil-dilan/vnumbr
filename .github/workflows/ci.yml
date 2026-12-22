@@ -1,0 +1,145 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: vnumber
+          POSTGRES_PASSWORD: vnumber-ci
+          POSTGRES_DB: vnumber
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vnumber -d vnumber"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      CI: 'true'
+      NODE_ENV: test
+      NEXT_TELEMETRY_DISABLED: '1'
+      DATABASE_URL: postgresql://vnumber:vnumber-ci@localhost:5432/vnumber?schema=public
+      WEB_ORIGIN: http://localhost:3001
+      NEXT_PUBLIC_API_URL: http://localhost:3000/api/v1
+      INTEGRATION_MODE: mock
+      SALES_ENABLED: 'false'
+      SUPPORTED_CURRENCIES: EUR,XAF,USD
+      # Test-only keys. Never use these values outside CI.
+      MFA_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      OTP_ENCRYPTION_KEY: ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA=
+      DOCUMENT_ENCRYPTION_KEY: YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODk=
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Secret scan
+        run: npm run check:secrets
+
+      - name: Install
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm --workspace @vnumber/api run prisma:generate
+
+      - name: Apply migrations
+        run: npm --workspace @vnumber/api run prisma:migrate:deploy
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+  e2e:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: verify
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: vnumber
+          POSTGRES_PASSWORD: vnumber-ci
+          POSTGRES_DB: vnumber
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vnumber -d vnumber"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: '1'
+      DATABASE_URL: postgresql://vnumber:vnumber-ci@localhost:5432/vnumber?schema=public
+      WEB_ORIGIN: http://localhost:3101
+      NEXT_PUBLIC_API_URL: http://localhost:3100/api/v1
+      INTEGRATION_MODE: mock
+      SALES_ENABLED: 'true'
+      MFA_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      OTP_ENCRYPTION_KEY: ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA=
+      DOCUMENT_ENCRYPTION_KEY: YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODk=
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install workspace
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm --workspace @vnumber/api run prisma:generate
+
+      - name: Apply migrations
+        run: npm --workspace @vnumber/api run prisma:migrate:deploy
+
+      - name: Install Playwright
+        working-directory: e2e
+        run: npm install && npx playwright install --with-deps chromium
+
+      - name: Run E2E
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Upload results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: e2e/results/
+          retention-days: 7
