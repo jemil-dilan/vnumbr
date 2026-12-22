@@ -13,7 +13,7 @@ services:
     healthCheckPath: /login
     envVars:
       - key: NODE_VERSION
-        value: 22.0.0
+        value: 22.12.0
       - key: NEXT_PUBLIC_API_URL
         sync: false
       - key: WEB_ORIGIN
@@ -32,7 +32,7 @@ services:
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_VERSION
-        value: 22.0.0
+        value: 22.12.0
       - key: NODE_ENV
         value: production
       # Database — link to the PostgreSQL service below
