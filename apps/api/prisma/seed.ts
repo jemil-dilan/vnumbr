@@ -19,7 +19,6 @@ if (!connectionString) {
 const prisma = new PrismaClient({ adapter: prismaPgAdapter(connectionString) });
 
 const adminEmail = (process.env.SEED_ADMIN_EMAIL ?? 'admin@vnumber.local').trim().toLowerCase();
-const generatedPassword = !process.env.SEED_ADMIN_PASSWORD;
 const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? randomBytes(18).toString('base64url');
 
 async function seed() {
@@ -31,17 +30,22 @@ async function seed() {
 
   let admin = await prisma.user.findUnique({ where: { email: adminEmail } });
   let adminCreated = false;
+  const passwordHash = await hashPassword(adminPassword);
   if (admin) {
     admin = await prisma.user.update({
       where: { id: admin.id },
-      data: { status: 'ACTIVE', emailVerifiedAt: admin.emailVerifiedAt ?? new Date() },
+      data: {
+        status: 'ACTIVE',
+        emailVerifiedAt: admin.emailVerifiedAt ?? new Date(),
+        passwordHash,
+      },
     });
   } else {
     admin = await prisma.user.create({
       data: {
         email: adminEmail,
         name: 'VNumber administrator',
-        passwordHash: await hashPassword(adminPassword),
+        passwordHash,
         status: 'ACTIVE',
         emailVerifiedAt: new Date(),
       },
@@ -148,12 +152,7 @@ async function seed() {
   }
 
   console.log(`Seed complete. Administrator: ${adminEmail}`);
-  if (generatedPassword && adminCreated) {
-    console.log(`Local administrator password (shown once): ${adminPassword}`);
-  }
-  if (!adminCreated) {
-    console.log('The administrator already existed; its password was left unchanged.');
-  }
+  console.log(`Administrator password has been ${adminCreated ? 'set' : 'updated'} to: ${adminPassword}`);
   console.log('Provider accounts are mock and disabled. Sample FX rates are placeholders.');
 }
 
