@@ -157,6 +157,9 @@ export class AuthController {
 }
 
 function sessionCookie(token: string, maxAge: number): string {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  return `${COOKIE_NAME}=${token}; Path=/api/v1; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+  const isProd = process.env.NODE_ENV === 'production';
+  // SameSite=None required for cross-domain cookies (web on one Render domain,
+  // API on another). Secure is mandatory with SameSite=None.
+  const sameSite = isProd ? 'SameSite=None; Secure' : 'SameSite=Lax';
+  return `${COOKIE_NAME}=${token}; Path=/api/v1; HttpOnly; ${sameSite}; Max-Age=${maxAge}`;
 }
