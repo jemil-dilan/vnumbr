@@ -28,7 +28,7 @@ services:
     plan: free
     region: oregon
     buildCommand: npm ci --include=dev && npm run prisma:generate --workspace @vnumber/api && npm run build --workspace @vnumber/api
-    startCommand: npm run prisma:migrate:deploy --workspace @vnumber/api && npm run start --workspace @vnumber/api
+    startCommand: ALLOW_SEED_IN_PRODUCTION=true npm run prisma:seed --workspace @vnumber/api && npm run prisma:migrate:deploy --workspace @vnumber/api && npm run start --workspace @vnumber/api
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_VERSION
