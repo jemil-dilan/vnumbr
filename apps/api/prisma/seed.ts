@@ -7,8 +7,8 @@ import { prismaPgAdapter } from '../src/prisma/connection.js';
 
 dotenv.config({ path: resolve(process.cwd(), '../../.env') });
 
-if (process.env.NODE_ENV === 'production') {
-  throw new Error('Refusing to run the development seed in production.');
+if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SEED_IN_PRODUCTION !== 'true') {
+  throw new Error('Refusing to run the development seed in production. Set ALLOW_SEED_IN_PRODUCTION=true to override.');
 }
 
 const connectionString = process.env.DATABASE_URL;
