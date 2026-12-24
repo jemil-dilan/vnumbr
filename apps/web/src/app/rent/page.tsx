@@ -193,15 +193,15 @@ function RentView() {
         {/* ── Hero ── */}
         <section className="rent-hero" aria-labelledby="rent-title">
           <div className="rent-hero-copy">
-            <h1 id="rent-title">Louez un numéro.<br /><em>Pour l'inbound SMS.</em></h1>
-            <p className="instant-hero-line">Numéros mobiles DIDWW · facturation mensuelle</p>
+            <h1 id="rent-title">Louez un numéro.<br /><em>Choisissez vos capacités.</em></h1>
+            <p className="instant-hero-line">Numéros mobiles · facturation mensuelle</p>
             <p className="instant-hero-lede">
               Un numéro dédié que vous gardez le temps voulu. Recevez des SMS de vérification,
               de notifications ou de n'importe quel service. Résiliez à tout moment.
             </p>
             <p className="instant-hero-footnote">
               <span className="pulse-dot" aria-hidden="true" />
-              Inventaire publié uniquement après confirmation des capacités par le fournisseur.
+              Inventaire publié uniquement après confirmation des capacités de chaque numéro.
             </p>
           </div>
 
@@ -301,7 +301,7 @@ function RentView() {
             ) : countriesState === 'ready' && countries.length === 0 ? (
               <EmptyState
                 title="Aucun pays disponible pour le moment"
-                description="L'inventaire est publié après validation du fournisseur et des règles tarifaires. Revenez bientôt."
+                description="L'inventaire est publié après validation des règles tarifaires. Revenez bientôt."
               />
             ) : numbers.length === 0 ? (
               <EmptyState
@@ -339,8 +339,8 @@ function RentView() {
         {/* ── Promise strip ── */}
         <section className="instant-promise" aria-label="Engagements VNumber Rent">
           <div>
-            <strong>Numéro mobile DIDWW</strong>
-            <p>Seuls les numéros confirmés par le fournisseur comme mobiles avec inbound SMS sont proposés à la vente.</p>
+            <strong>Numéro mobile</strong>
+            <p>Chaque fiche indique les capacités confirmées : réception SMS, voix entrante et vérification d'identité éventuelle.</p>
           </div>
           <div>
             <strong>Pas d'engagement</strong>
@@ -348,7 +348,7 @@ function RentView() {
           </div>
           <div>
             <strong>Prix serveur</strong>
-            <p>Le montant est calculé côté serveur à partir du tarif fournisseur et du taux de change appliqué.</p>
+            <p>Le montant est calculé côté serveur à partir du tarif en vigueur et du taux de change appliqué.</p>
           </div>
         </section>
       </main>
@@ -448,7 +448,7 @@ function NumberDetail({ number, currency }: { number: RentalNumber; currency: st
           <li>Vous créez ou retrouvez votre compte VNumber.</li>
           <li>Le premier paiement est prélevé sur votre portefeuille à l'activation.</li>
           {number.registrationRequired && (
-            <li>Une vérification d'identité est demandée par le fournisseur pour ce numéro.</li>
+            <li>Une vérification d'identité peut être demandée pour ce numéro.</li>
           )}
           <li>Le numéro est renouvelé automatiquement chaque mois jusqu'à résiliation.</li>
         </ol>

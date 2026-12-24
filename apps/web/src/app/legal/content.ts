@@ -15,8 +15,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
       {
         heading: '1. Objet et périmètre',
         body: [
-          'VNumber propose deux produits : VNumber Instant, un numéro temporaire destiné à recevoir un code SMS à usage unique, facturé à la livraison du code ; et VNumber Rent, la location d\'un numéro mobile avec réception SMS là où le fournisseur la confirme, facturée par période.',
-          'Le service est fourni « en l\'état » pendant la phase de lancement. Les disponibilités de pays, d\'applications et de numéros dépendent de nos fournisseurs et peuvent évoluer sans préavis.',
+          'VNumber propose deux produits : VNumber Instant, un numéro temporaire destiné à recevoir un code SMS à usage unique, facturé à la livraison du code ; et VNumber Rent, la location d\'un numéro mobile avec réception SMS selon les capacités indiquées sur la fiche du numéro, facturée par période.',
+          'Le service est fourni « en l\'état » pendant la phase de lancement. Les disponibilités de pays, d\'applications et de numéros dépendent des capacités techniques confirmées et peuvent évoluer sans préavis.',
         ],
       },
       {
@@ -36,14 +36,14 @@ export const LEGAL_DOCS: LegalDoc[] = [
       {
         heading: '4. Utilisation autorisée',
         body: [
-          'Les numéros sont fournis pour recevoir des codes de vérification relatifs à des comptes que vous êtes autorisé à créer, et pour recevoir des SMS légitimes. La revente de numéros, la création massive de comptes, le spam, la fraude et les usages interdits par nos fournisseurs sont prohibés.',
+          'Les numéros sont fournis pour recevoir des codes de vérification relatifs à des comptes que vous êtes autorisé à créer, et pour recevoir des SMS légitimes. La revente de numéros, la création massive de comptes, le spam, la fraude et les usages interdits par les présentes conditions ou par la loi sont prohibés.',
           'Le non-respect entraîne la suspension du compte sans remboursement des périodes en cours, conformément à la politique d\'utilisation acceptable.',
         ],
       },
       {
         heading: '5. Responsabilité',
         body: [
-          'VNumber dépend de fournisseurs tiers (PVACodes, DIDWW). En cas d\'indisponibilité d\'un fournisseur, la commande est remboursée. La responsabilité de VNumber est limitée au montant payé pour la commande concernée.',
+          'VNumber s\'appuie sur des services techniques tiers pour fournir les numéros et traiter les paiements. En cas d\'indisponibilité technique, la commande est remboursée. La responsabilité de VNumber est limitée au montant payé pour la commande concernée.',
         ],
       },
     ],
@@ -60,7 +60,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           'Compte : nom, adresse e-mail, mot de passe (stocké uniquement sous forme de hachage), authentification à deux facteurs le cas échéant.',
           'Facturation : profil de facturation que vous saisissez (nom, adresse, TVA intracommunautaire) et les mentions reprises sur vos factures.',
           'Commandes : historique des commandes, paiements et mouvements de portefeuille, nécessaires à la comptabilité et au support.',
-          'Vérifications KYC : lorsque le pays ou le fournisseur l\'exige, les pièces justificatives que vous téléversez sont chiffrées au repos et accessibles uniquement aux agents habilités.',
+          'Vérifications KYC : lorsque le pays du numéro l\'exige, les pièces justificatives que vous téléversez sont chiffrées au repos et accessibles uniquement aux agents habilités.',
         ],
       },
       {
@@ -72,7 +72,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       {
         heading: '3. Partage',
         body: [
-          'Vos données ne sont pas vendues. Elles sont partagées uniquement avec nos prestataires strictement nécessaires : processeur de paiement, fournisseur de numéros (dans la mesure où l\'achat d\'un numéro l\'exige), prestataire d\'e-mails transactionnels et hébergement.',
+          'Vos données ne sont pas vendues. Elles sont partagées uniquement avec les prestataires techniques strictement nécessaires à l\'exécution du service : traitement des paiements, attribution des numéros, envoi des e-mails transactionnels et hébergement.',
         ],
       },
       {
@@ -175,7 +175,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       {
         heading: '2. Usages interdits',
         body: [
-          'Création massive de comptes, spam, fraude, usurpation d\'identité, contournement de sanctions, hameçonnage, plateformes adultes ou de paris là où nos fournisseurs l\'interdisent, revente de numéros, toute activité illégale.',
+          'Création massive de comptes, spam, fraude, usurpation d\'identité, contournement de sanctions, hameçonnage, plateformes adultes ou de paris là où la loi ou les conditions du service l\'interdisent, revente de numéros, toute activité illégale.',
         ],
       },
       {

@@ -18,7 +18,6 @@ export interface CaseSummary {
   id: string;
   status: string;
   countryCode: string;
-  providerName: string;
   requiredDocumentTypes: string[];
   checklist: Array<{ documentType: string; approved: boolean; pending: boolean; rejectionReason: string | null }>;
   createdAt: Date;
@@ -129,7 +128,6 @@ export function toCaseSummary(
     id: verificationCase.id,
     status: verificationCase.status,
     countryCode: verificationCase.countryCode,
-    providerName: verificationCase.providerName,
     requiredDocumentTypes: verificationCase.requiredDocumentTypes,
     checklist: verificationCase.requiredDocumentTypes.map((type) => {
       const docs = verificationCase.documents.filter((doc) => doc.documentType === type);

@@ -213,7 +213,7 @@ export default function InstantOrderLivePage() {
 
             {status.phase === "failed" ? (
               <>
-                <p className="instant-code-hint">Le fournisseur n’a pas pu terminer cette commande{status.failureCode ? ` (${status.failureCode})` : ""}. Vous pouvez recommencer.</p>
+                <p className="instant-code-hint">La commande n’a pas pu aboutir{status.failureCode ? ` (${status.failureCode})` : ""}. Vous pouvez recommencer.</p>
                 <div className="instant-live-actions">
                   <Link className="ui-button ui-button-primary ui-button-sm" href="/numbers">Réessayer</Link>
                 </div>

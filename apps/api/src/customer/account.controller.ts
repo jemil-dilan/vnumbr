@@ -104,7 +104,7 @@ export class AccountController {
     }
 
     if (!this.rentalProvider.sendSms) {
-      return { ok: false, error: 'L\'envoi de SMS n\'est pas supporté par ce fournisseur.' };
+      return { ok: false, error: 'L’envoi de SMS n’est pas disponible pour ce numéro.' };
     }
 
     try {
@@ -123,8 +123,8 @@ export class AccountController {
       });
 
       return { ok: true, providerRef: result.providerRef };
-    } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
+    } catch {
+      return { ok: false, error: 'L’envoi du SMS a échoué. Vérifiez le numéro du destinataire et réessayez.' };
     }
   }
 

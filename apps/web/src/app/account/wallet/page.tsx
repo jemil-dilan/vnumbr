@@ -342,7 +342,7 @@ export default function WalletPage() {
         <p className="eyebrow">Recharger</p>
         <h2 id="topup-title">Ajouter des fonds en {displayCurrency}</h2>
         <p className="auth-copy">
-          Saisissez le montant dans votre devise. Le paiement sera converti automatiquement pour le prestataire choisi.
+          Saisissez le montant dans votre devise. Le paiement sera converti automatiquement pour le moyen de paiement choisi.
         </p>
 
         <form className="wallet-topup-form" onSubmit={(e) => { void submitTopUp(e); }} noValidate>
@@ -451,7 +451,7 @@ export default function WalletPage() {
           </button>
 
           <p className="auth-copy wallet-topup-note">
-            Votre portefeuille ({baseCurrency}) est crédité après confirmation du prestataire.
+            Votre portefeuille ({baseCurrency}) est crédité après confirmation du paiement.
           </p>
         </form>
       </section>

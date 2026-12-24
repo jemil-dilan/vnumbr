@@ -23,7 +23,6 @@ interface VerificationCaseView {
   id: string;
   status: string;
   countryCode: string;
-  providerName: string;
   requiredDocumentTypes: string[];
   checklist: ChecklistRow[];
   createdAt: string;
@@ -251,7 +250,7 @@ function KycView() {
           <p className="kyc-page-muted" role="status"><Spinner size="sm" label="Chargement" /> Chargement de vos dossiers…</p>
         ) : cases.length === 0 && !requirement?.required ? (
           <div className="kyc-page-none" role="note">
-            <p><strong>Aucune vérification n’est nécessaire pour le moment.</strong> Cette page ne concerne que les numéros dont le fournisseur exige une pièce d’identité.</p>
+            <p><strong>Aucune vérification n’est nécessaire pour le moment.</strong> Cette page ne concerne que les numéros qui exigent une pièce d’identité.</p>
           </div>
         ) : (
           cases.map((verificationCase) => <KycCase key={verificationCase.id} verificationCase={verificationCase} uploading={uploading} uploadError={uploadError} onUpload={upload} />)
@@ -299,7 +298,7 @@ function KycCase({
     <div className="kyc-case" aria-labelledby={`kyc-case-${verificationCase.id}`}>
       <div className="kyc-case-head">
         <h2 id={`kyc-case-${verificationCase.id}`}>
-          Dossier {verificationCase.countryCode} · {verificationCase.providerName}
+          Dossier {verificationCase.countryCode}
         </h2>
         <Badge tone={verificationCase.status === 'APPROVED' ? 'success' : 'warning'}>
           {verificationCase.status === 'APPROVED' ? 'Vérification approuvée' : 'En attente de documents'}

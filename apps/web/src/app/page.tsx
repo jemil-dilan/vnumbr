@@ -64,7 +64,7 @@ export default function HomePage() {
       </section>
 
       <section className="steps-section" id="parcours">
-        <div className="steps-intro"><p className="section-kicker">SIMPLE ET TRANSPARENT</p><h2>Votre parcours,<br /><em>sans détour.</em></h2><p>Voici comment l’expérience VNumber est pensée. Les étapes commerciales seront activées après validation des partenaires et des règles locales.</p></div>
+        <div className="steps-intro"><p className="section-kicker">SIMPLE ET TRANSPARENT</p><h2>Votre parcours,<br /><em>sans détour.</em></h2><p>Voici comment l’expérience VNumber est pensée. Les étapes commerciales seront activées après validation des règles locales et des disponibilités.</p></div>
         <div className="steps-list">{steps.map((step) => <article className="step-row" key={step.number}><span className="step-number">{step.number}</span><div><h3>{step.title}</h3><p>{step.copy}</p></div><span className="step-arrow" aria-hidden="true">↗</span></article>)}</div>
       </section>
 

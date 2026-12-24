@@ -441,6 +441,9 @@ export class DidwwAdapter implements RentalNumberPort {
         availableDidsEnabled: readBoolean(meta?.available_dids_enabled) ?? false,
         skus,
       });
+      if (process.env.DIDWW_DEBUG) {
+        console.log(`[DIDWW DEBUG] Group ${resource.id}: country=${countryCode}, availableDidsEnabled=${readBoolean(meta?.available_dids_enabled)}, skus=${skus.length}`);
+      }
     }
 
     const availableDidsEnabled = [...groups.values()].some((group) => group.availableDidsEnabled);
@@ -484,6 +487,9 @@ export class DidwwAdapter implements RentalNumberPort {
       const group = groupId ? groups.get(groupId) : undefined;
       if (!group || !group.availableDidsEnabled) {
         skipped.unknownGroup += 1;
+        if (process.env.DIDWW_DEBUG) {
+          console.log(`[DIDWW DEBUG] Skipped DID ${resource.id}: groupId=${groupId}, groupFound=${!!group}, availableDidsEnabled=${group?.availableDidsEnabled}`);
+        }
         continue;
       }
 
@@ -537,6 +543,15 @@ export class DidwwAdapter implements RentalNumberPort {
         currency: this.catalogCurrency,
         registrationRequired: group.needsRegistration,
       });
+    }
+
+    if (process.env.DIDWW_DEBUG) {
+      const countryCounts: Record<string, number> = {};
+      for (const n of numbers.values()) {
+        countryCounts[n.countryCode] = (countryCounts[n.countryCode] || 0) + 1;
+      }
+      console.log(`[DIDWW DEBUG] Catalog result: ${numbers.size} numbers, groups=${groups.size}, skipped=${JSON.stringify(skipped)}`);
+      console.log(`[DIDWW DEBUG] Numbers by country: ${JSON.stringify(countryCounts)}`);
     }
 
     return {

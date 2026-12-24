@@ -181,7 +181,10 @@ export class OrdersService {
       total: quote.pricing.breakdown.total,
     });
 
-    return this.snapshot(order);
+    // Direct purchase: the customer's confirmation both creates and pays the
+    // order. Capture moves the reserved amount out of the wallet and the
+    // fulfillment worker starts immediately; there is no second payment step.
+    return this.completeDirectOrder(auth, order);
   }
 
   // ── Create rental order ────────────────────────────────────────────────────
@@ -392,7 +395,90 @@ export class OrdersService {
       total: quote.firstPayment.total,
     });
 
-    return this.snapshot(order);
+    // Direct rental purchase: confirm, capture and start provisioning in this
+    // single customer action. Registration-required numbers still park after
+    // payment until the KYC gate is satisfied.
+    return this.completeDirectOrder(auth, order);
+  }
+
+  private async completeDirectOrder(
+    auth: AuthContext,
+    order: Order & { items: OrderItem[]; orderEvents?: OrderEvent[] },
+  ): Promise<OrderSnapshot> {
+    try {
+      return await this.pay(auth, order.id);
+    } catch (error: unknown) {
+      await this.abortDirectOrder(auth, order);
+      throw error;
+    }
+  }
+
+  /**
+   * Compensation when the payment/capture step fails after the order row was
+   * created. Releases the wallet hold and any local number hold so the
+   * customer is never left with a stranded reservation.
+   */
+  private async abortDirectOrder(
+    auth: AuthContext,
+    order: Order & { items: OrderItem[]; orderEvents?: OrderEvent[] },
+  ): Promise<void> {
+    const metadata = isRecord(order.metadata) ? order.metadata : {};
+    const assignmentId = typeof metadata.assignmentId === 'string' ? metadata.assignmentId : null;
+    const providerNumberId = typeof metadata.providerNumberId === 'string' ? metadata.providerNumberId : null;
+
+    try {
+      await this.wallet.release({
+        customerId: order.customerId,
+        currency: order.currency,
+        amount: formatCents(centsFromDb(order.total)),
+        idempotencyKey: `order-release:${order.idempotencyKey}`,
+        referenceType: 'ORDER',
+        referenceId: order.id,
+      });
+    } catch { /* nothing reserved or already settled */ }
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const closed = await tx.order.updateMany({
+          where: { id: order.id, status: 'AWAITING_PAYMENT' },
+          data: { status: 'CANCELLED' },
+        });
+        if (closed.count === 1) {
+          await tx.orderEvent.create({
+            data: {
+              orderId: order.id,
+              fromStatus: 'AWAITING_PAYMENT',
+              toStatus: 'CANCELLED',
+              actorId: auth.userId,
+              detail: { reason: 'DIRECT_PURCHASE_FAILED' },
+            },
+          });
+        }
+
+        if (order.kind === 'RENTAL') {
+          await tx.rentalSubscription.updateMany({
+            where: { orderId: order.id, status: 'PENDING_PAYMENT' },
+            data: { status: 'CANCELLED', failureCode: 'PAYMENT_FAILED' },
+          });
+          if (assignmentId) {
+            await tx.numberAssignment.updateMany({
+              where: { id: assignmentId, customerId: order.customerId, status: 'RESERVED' },
+              data: { status: 'RELEASED', releasedAt: new Date(), reservationExpiresAt: null },
+            });
+          }
+          if (providerNumberId) {
+            await tx.phoneNumber.updateMany({
+              where: { providerNumberId, status: 'RESERVED' },
+              data: { status: 'RELEASED' },
+            });
+            await tx.providerNumber.updateMany({
+              where: { id: providerNumberId, availability: 'UNAVAILABLE' },
+              data: { availability: 'AVAILABLE' },
+            });
+          }
+        }
+      });
+    } catch { /* best effort; expiry/admin jobs reconcile */ }
   }
 
   // ── Pay order ──────────────────────────────────────────────────────────────
@@ -823,7 +909,7 @@ export class OrdersService {
       }),
     ]);
 
-    return { items: items.map((o) => ({ ...this.snapshot(o), customer: o.customer })), page, pageSize, total };
+    return { items: items.map((o) => ({ ...this.adminSnapshot(o), customer: o.customer })), page, pageSize, total };
   }
 
   async adminGetOrder(auth: AuthContext, orderIdInput: string) {
@@ -846,7 +932,7 @@ export class OrdersService {
       },
     });
     if (!order) throw new NotFoundException('Commande introuvable.');
-    return { ...this.snapshot(order), customer: order.customer, payments: order.payments, instantOrder: order.instantOrder, rental: order.rental };
+    return { ...this.adminSnapshot(order), customer: order.customer, payments: order.payments, instantOrder: order.instantOrder, rental: order.rental };
   }
 
   async adminCancelOrder(auth: AuthContext, orderIdInput: string, body: unknown) {
@@ -889,7 +975,7 @@ export class OrdersService {
     });
 
     await this.audit(auth, order.customerId, order.id, 'ADMIN_ORDER_CANCELLED', { reason, by: auth.userId });
-    return this.snapshot(withTimeline);
+    return this.adminSnapshot(withTimeline);
   }
 
   /** Admin retry for a rental stuck in provisioning or parked in FAILED. */
@@ -934,6 +1020,20 @@ export class OrdersService {
     }
   }
 
+  private adminSnapshot(order: Order & { items: OrderItem[]; orderEvents?: OrderEvent[] }): OrderSnapshot {
+    return {
+      ...this.snapshot(order),
+      provider: order.provider,
+      providerReference: order.providerReference,
+      timeline: (order.orderEvents ?? []).map((event) => ({
+        fromStatus: event.fromStatus,
+        toStatus: event.toStatus,
+        detail: event.detail,
+        createdAt: event.createdAt.toISOString(),
+      })),
+    };
+  }
+
   private snapshot(order: Order & { items: OrderItem[]; orderEvents?: OrderEvent[] }): OrderSnapshot {
     return {
       id: order.id,
@@ -945,8 +1045,10 @@ export class OrdersService {
       subtotal: formatCents(centsFromDb(order.subtotal)),
       tax: formatCents(centsFromDb(order.tax)),
       total: formatCents(centsFromDb(order.total)),
-      provider: order.provider,
-      providerReference: order.providerReference,
+      // Customer-facing order responses never reveal the underlying number
+      // provider or its reference. Admin endpoints use `adminSnapshot`.
+      provider: null,
+      providerReference: null,
       expiresAt: order.expiresAt?.toISOString() ?? null,
       paidAt: order.paidAt?.toISOString() ?? null,
       fulfilledAt: order.fulfilledAt?.toISOString() ?? null,
@@ -964,7 +1066,9 @@ export class OrdersService {
       timeline: (order.orderEvents ?? []).map((event) => ({
         fromStatus: event.fromStatus,
         toStatus: event.toStatus,
-        detail: event.detail,
+        // Raw event detail can contain provider references (for example a
+        // provider order id). Customers only receive the neutral reason.
+        detail: publicTimelineDetail(event.detail),
         createdAt: event.createdAt.toISOString(),
       })),
     };
@@ -1013,6 +1117,11 @@ function isUniqueViolation(error: unknown): boolean {
 function mergeMetadata(value: unknown, patch: Record<string, unknown>): Prisma.InputJsonValue {
   const base = isRecord(value) ? value : {};
   return { ...base, ...patch } as Prisma.InputJsonValue;
+}
+
+function publicTimelineDetail(value: unknown): { reason: string } | null {
+  if (!isRecord(value) || typeof value.reason !== 'string') return null;
+  return { reason: value.reason };
 }
 
 function positiveInt(value: unknown, fallback: number): number {

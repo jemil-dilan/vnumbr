@@ -3,6 +3,11 @@ import { resolve } from 'node:path';
 import dotenv from 'dotenv';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/auth/auth.crypto.js';
+import {
+  DEFAULT_SEED_COUNTRIES,
+  DEFAULT_SEED_PRODUCTS,
+  defaultPriceRuleCreateInputs,
+} from '../src/pricing/default-price-rules.js';
 import { prismaPgAdapter } from '../src/prisma/connection.js';
 
 dotenv.config({ path: resolve(process.cwd(), '../../.env') });
@@ -113,39 +118,20 @@ async function seed() {
   // Sample price rules so the mock catalogue is browsable after a sync. They
   // are placeholders: replace markup, fees and tax from the admin before any
   // real sale. Each product/country/currency pair needs its own rule.
-  const ruleCurrencies = [
-    { currency: 'EUR', markupPercent: '25.00', fixedFee: '0.10', taxPercent: '20.00', rounding: 'NONE' },
-    { currency: 'USD', markupPercent: '25.00', fixedFee: '0.10', taxPercent: '0.00', rounding: 'NONE' },
-    { currency: 'XAF', markupPercent: '25.00', fixedFee: '100.00', taxPercent: '19.25', rounding: 'UP' },
-  ];
-  for (const product of [
-    { product: 'INSTANT' as const, provider: 'PVACODES' },
-    { product: 'RENTAL' as const, provider: 'DIDWW' },
-  ]) {
-    for (const countryCode of ['FR', 'BE', 'DE', 'US', 'GB', 'CI']) {
-      for (const rule of ruleCurrencies) {
+  for (const product of DEFAULT_SEED_PRODUCTS) {
+    for (const countryCode of DEFAULT_SEED_COUNTRIES) {
+      for (const rule of defaultPriceRuleCreateInputs(product.product, product.provider, countryCode)) {
         await prisma.priceRule.upsert({
           where: {
             product_countryCode_provider_currency: {
-              product: product.product,
-              countryCode,
-              provider: product.provider,
+              product: rule.product,
+              countryCode: rule.countryCode,
+              provider: rule.provider,
               currency: rule.currency,
             },
           },
           update: {},
-          create: {
-            product: product.product,
-            countryCode,
-            provider: product.provider,
-            currency: rule.currency,
-            markupPercent: rule.markupPercent,
-            fixedFee: rule.fixedFee,
-            minimumMargin: null,
-            rounding: rule.rounding,
-            taxPercent: rule.taxPercent,
-            enabled: true,
-          },
+          create: rule,
         });
       }
     }

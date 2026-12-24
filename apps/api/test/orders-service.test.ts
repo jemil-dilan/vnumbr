@@ -148,6 +148,38 @@ test('invalid currency is rejected before reserving funds', async () => {
   assert.equal(reserveCalled, false);
 });
 
+test('customer order detail hides provider identity and provider references', async () => {
+  const now = new Date('2026-12-07T00:00:00.000Z');
+  const order = {
+    ...existingOrder(),
+    status: 'FULFILLED' as const,
+    provider: 'DIDWW',
+    providerReference: 'provider-ref-secret',
+    orderEvents: [{
+      id: 'event-1',
+      orderId: '00000000-0000-4000-8000-000000000004',
+      fromStatus: 'PAID' as const,
+      toStatus: 'FULFILLED' as const,
+      detail: { reason: 'RENTAL_ACTIVATED', providerOrderId: 'provider-order-id' },
+      createdAt: now,
+    }],
+    invoices: [],
+    rental: null,
+  };
+  const prisma = {
+    order: { findFirst: async () => order },
+  } as unknown as PrismaService;
+  const orders = new OrdersService(prisma, {} as WalletService, {} as InstantCatalogService, {} as RentalCatalogService);
+
+  const result = await orders.getOrder(auth, order.id);
+
+  assert.equal(result.provider, null);
+  assert.equal(result.providerReference, null);
+  assert.deepEqual(result.timeline[0]?.detail, { reason: 'RENTAL_ACTIVATED' });
+  assert.equal(JSON.stringify(result).includes('DIDWW'), false);
+  assert.equal(JSON.stringify(result).includes('provider-'), false);
+});
+
 test('rental: same tenant and idempotency key replay the existing order', async () => {
   const now = new Date('2026-12-07T00:00:00.000Z');
   const order = {

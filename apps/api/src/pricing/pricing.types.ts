@@ -87,6 +87,8 @@ export interface RentalQuote {
   providerNumberId: string;
   countryCode: string;
   phoneE164: string;
+  registrationRequired: boolean;
+  capabilities: { smsIn: boolean; voiceIn: boolean };
   termMonths: number;
   monthly: PriceQuote;
   setup: PriceQuote | null;

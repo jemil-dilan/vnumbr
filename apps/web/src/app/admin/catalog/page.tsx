@@ -209,8 +209,8 @@ export default function AdminCatalogPage() {
     try {
       const res = await apiRequest('/admin/catalog/rental/sync', { method: 'POST' });
       if (!res.ok) { setError(await responseMessage(res)); return; }
-      const body = await res.json() as { status: string; created: number; updated: number };
-      setMsg(`Sync ${body.status} · créés: ${body.created}, mis à jour: ${body.updated}`);
+      const body = await res.json() as { status: string; created: number; updated: number; priceRulesCreated?: number };
+      setMsg(`Sync ${body.status} · créés: ${body.created}, mis à jour: ${body.updated}, règles créées: ${body.priceRulesCreated ?? 0}`);
       void loadTab('rental');
     } catch { setError('Synchronisation impossible.'); }
     finally { setSaving(false); }

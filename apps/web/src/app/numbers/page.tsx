@@ -189,7 +189,7 @@ function NumbersView() {
             </p>
             <p className="instant-hero-footnote">
               <span className="pulse-dot" aria-hidden="true" />
-              Disponibilités publiées uniquement lorsque le fournisseur les confirme.
+              Disponibilités publiées uniquement lorsque les capacités sont confirmées.
             </p>
           </div>
 
@@ -302,7 +302,7 @@ function NumbersView() {
             ) : countriesState === 'ready' && countries.length === 0 ? (
               <EmptyState
                 title="Aucun pays disponible pour le moment"
-                description="Les marchés sont publiés après validation du fournisseur et des prix. Revenez bientôt."
+                description="Les marchés sont publiés après validation des prix. Revenez bientôt."
               />
             ) : services.length === 0 ? (
               <EmptyState
@@ -349,7 +349,7 @@ function NumbersView() {
           </div>
           <div>
             <strong>Prix serveur</strong>
-            <p>Le montant est calculé sur nos serveurs à partir du tarif du fournisseur et du taux de change appliqué.</p>
+            <p>Le montant est calculé sur nos serveurs à partir du tarif en vigueur et du taux de change appliqué.</p>
           </div>
         </section>
       </main>

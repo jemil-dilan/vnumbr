@@ -77,7 +77,7 @@ export class InstantFulfillmentService {
     }
     const outcome = await this.settle(instant.id, 'CANCELLED');
     if (outcome === 'pending') {
-      throw new ServiceUnavailableException('L’annulation n’a pas abouti chez le fournisseur. Réessayez dans un instant.');
+      throw new ServiceUnavailableException('L’annulation n’a pas abouti. Réessayez dans un instant.');
     }
     if (outcome === 'skipped') {
       throw new ConflictException('Une vérification est déjà en cours. Réessayez dans un instant.');

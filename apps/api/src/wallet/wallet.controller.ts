@@ -28,8 +28,8 @@ export class WalletController {
   }
 
   @Get()
-  async wallet(@CurrentAuth() auth: AuthContext) {
+  async wallet(@CurrentAuth() auth: AuthContext, @Query() query: Record<string, unknown>) {
     const tenant = requireTenant(auth);
-    return this.walletService.getWallet(tenant.customerId);
+    return this.walletService.getWallet(tenant.customerId, query.currency);
   }
 }

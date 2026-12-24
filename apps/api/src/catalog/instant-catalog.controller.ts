@@ -27,11 +27,27 @@ export class InstantCatalogController {
   }
 
   @Get('quote')
-  quote(@Query() query: Record<string, string | undefined>) {
-    return this.catalog.quote({
+  async quote(@Query() query: Record<string, string | undefined>) {
+    const quote = await this.catalog.quote({
       catalogItemId: query.catalogItemId,
       currency: query.currency,
       expectedTotal: query.expectedTotal,
     });
+    return {
+      product: quote.product,
+      currency: quote.currency,
+      catalogItemId: quote.catalogItemId,
+      countryCode: quote.countryCode,
+      countryName: quote.countryName,
+      appName: quote.appName,
+      pricing: {
+        breakdown: {
+          subtotal: quote.pricing.breakdown.subtotal,
+          taxPercent: quote.pricing.breakdown.taxPercent,
+          tax: quote.pricing.breakdown.tax,
+          total: quote.pricing.breakdown.total,
+        },
+      },
+    };
   }
 }

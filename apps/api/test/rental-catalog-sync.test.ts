@@ -4,7 +4,9 @@ import test, { after, before } from 'node:test';
 import { ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import '../src/config/env.js';
 import type { AuthContext } from '../src/auth/auth.types.js';
+import { PricingService } from '../src/pricing/pricing.service.js';
 import { RentalCatalogSyncService } from '../src/catalog/rental-catalog-sync.service.js';
+import { RentalCatalogService } from '../src/catalog/rental-catalog.service.js';
 import { DidwwError } from '../src/integrations/telephony/didww.adapter.js';
 import type {
   RentalCandidate,
@@ -130,6 +132,13 @@ after(async () => {
 });
 
 async function resetRental(): Promise<void> {
+  await prisma.priceRule.deleteMany({
+    where: {
+      product: 'RENTAL',
+      provider: PROVIDER,
+      countryCode: { in: ['FR', 'BE', 'DE', 'AU', 'LT', 'PL', 'TH', 'US'] },
+    },
+  });
   const provider = await prisma.provider.findUnique({ where: { name: PROVIDER }, select: { id: true } });
   if (!provider) return;
   const numbers = await prisma.providerNumber.findMany({ where: { providerId: provider.id }, select: { id: true } });
@@ -178,6 +187,7 @@ test('sync stores only provider-confirmed mobile inventory and stays idempotent'
   assert.equal(first.created, 3);
   assert.equal(first.updated, 0);
   assert.equal(first.unavailable, 0);
+  assert.equal(first.priceRulesCreated, 9);
   assert.equal(first.syncedAt, NOW.toISOString());
 
   const rows = await providerNumbers();
@@ -203,14 +213,91 @@ test('sync stores only provider-confirmed mobile inventory and stays idempotent'
   assert.equal(second.created, 0);
   assert.equal(second.updated, 3);
   assert.equal(second.unavailable, 0);
+  assert.equal(second.priceRulesCreated, 0, 'an idempotent re-sync never duplicates default rules');
   const afterSync = await providerNumbers();
   assert.ok(afterSync.every((row) => row.lastSyncedAt.getTime() === clock.getTime()));
+
+  const rules = await prisma.priceRule.findMany({
+    where: { product: 'RENTAL', provider: PROVIDER, countryCode: { in: ['FR', 'BE', 'DE'] } },
+    orderBy: [{ countryCode: 'asc' }, { currency: 'asc' }],
+  });
+  assert.equal(rules.length, 9);
+  assert.ok(rules.every((rule) => rule.enabled));
+  const eurRule = rules.find((rule) => rule.countryCode === 'FR' && rule.currency === 'EUR')!;
+  assert.equal(eurRule.markupPercent.toFixed(2), '25.00');
+  assert.equal(eurRule.fixedFee.toFixed(2), '0.10');
+  assert.equal(eurRule.taxPercent.toFixed(2), '20.00');
 
   const audits = await prisma.auditLog.findMany({ where: { actorId: userId }, orderBy: { createdAt: 'asc' } });
   const syncAudits = audits.filter((entry) => entry.action === 'CATALOG_SYNC');
   assert.equal(syncAudits.length, 2);
+  assert.equal((syncAudits[0]!.metadata as { priceRulesCreated?: number }).priceRulesCreated, 9);
+  assert.equal((syncAudits[1]!.metadata as { priceRulesCreated?: number }).priceRulesCreated, 0);
   assert.equal(JSON.stringify(syncAudits).toLowerCase().includes('apikey'), false);
   assert.equal(JSON.stringify(syncAudits).includes('didww-test-key'), false);
+});
+
+test('sync provisions rules for newly discovered countries without overwriting existing rules', async () => {
+  await resetRental();
+  // Pre-existing customised and disabled rules must be preserved verbatim.
+  await prisma.priceRule.createMany({
+    data: [
+      {
+        product: 'RENTAL', countryCode: 'AU', provider: PROVIDER, currency: 'EUR',
+        markupPercent: '42.00', fixedFee: '0.55', taxPercent: '10.00', rounding: 'NONE', enabled: true,
+      },
+      {
+        product: 'RENTAL', countryCode: 'LT', provider: PROVIDER, currency: 'USD',
+        markupPercent: '25.00', fixedFee: '0.10', taxPercent: '0.00', rounding: 'NONE', enabled: false,
+      },
+    ],
+  });
+  clock = NOW;
+  adapter = new StubRentalAdapter();
+  adapter.current = snapshot(
+    [
+      candidate({ providerNumberId: 'did-au', phoneE164: '+61255501234', countryCode: 'AU' }),
+      candidate({ providerNumberId: 'did-lt', phoneE164: '+37060123456', countryCode: 'LT' }),
+      candidate({ providerNumberId: 'did-pl', phoneE164: '+48500123456', countryCode: 'PL' }),
+    ],
+    {
+      countries: [
+        { code: 'AU', name: 'Australie', callingCode: '+61' },
+        { code: 'LT', name: 'Lituanie', callingCode: '+370' },
+        { code: 'PL', name: 'Pologne', callingCode: '+48' },
+      ],
+    },
+  );
+  service = new RentalCatalogSyncService(prisma, adapter, () => clock);
+
+  const first = await service.sync(adminAuth);
+  assert.equal(first.status, 'SUCCESS');
+  assert.equal(first.items, 3);
+  // 3 countries × 3 currencies = 9 slots, minus 2 already existing rules.
+  assert.equal(first.priceRulesCreated, 7);
+
+  const rules = await prisma.priceRule.findMany({
+    where: { product: 'RENTAL', provider: PROVIDER, countryCode: { in: ['AU', 'LT', 'PL'] } },
+  });
+  assert.equal(rules.length, 9);
+  const auEur = rules.find((rule) => rule.countryCode === 'AU' && rule.currency === 'EUR')!;
+  assert.equal(auEur.markupPercent.toFixed(2), '42.00');
+  assert.equal(auEur.fixedFee.toFixed(2), '0.55');
+  assert.equal(auEur.taxPercent.toFixed(2), '10.00');
+  const ltUsd = rules.find((rule) => rule.countryCode === 'LT' && rule.currency === 'USD')!;
+  assert.equal(ltUsd.enabled, false, 'a disabled existing rule is never re-enabled by sync');
+  const plXaf = rules.find((rule) => rule.countryCode === 'PL' && rule.currency === 'XAF')!;
+  assert.equal(plXaf.enabled, true);
+  assert.equal(plXaf.rounding, 'UP');
+
+  const second = await service.sync(adminAuth);
+  assert.equal(second.priceRulesCreated, 0);
+  assert.equal(
+    await prisma.priceRule.count({
+      where: { product: 'RENTAL', provider: PROVIDER, countryCode: { in: ['AU', 'LT', 'PL'] } },
+    }),
+    9,
+  );
 });
 
 test('a disappeared number becomes unavailable, while a sold number is never re-declared available', async () => {

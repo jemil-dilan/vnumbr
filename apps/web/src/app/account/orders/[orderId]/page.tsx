@@ -371,7 +371,7 @@ export default function OrderDetailPage() {
                   <Link href={`/account/kyc?number=${encodeURIComponent(order.rental.providerNumberId)}`}>Compléter mes documents</Link>
                 </p>
               ) : order.rental.status === 'PROVISIONING' ? (
-                <p className="instant-code-hint"><Spinner size="sm" label="Activation" /> Activation en cours chez notre partenaire. Cette page se met à jour automatiquement.</p>
+                <p className="instant-code-hint"><Spinner size="sm" label="Activation" /> Activation en cours. Cette page se met à jour automatiquement.</p>
               ) : order.rental.status === 'FAILED' ? (
                 <p className="instant-code-hint">L’activation n’a pas abouti. Notre équipe a été notifiée et peut relancer l’opération.</p>
               ) : order.rental.status === 'RELEASED' ? (

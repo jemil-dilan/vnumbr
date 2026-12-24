@@ -128,22 +128,27 @@ export class WalletService {
    * The response includes the balance converted to the customer's
    * preferred display currency.
    */
-  async getWallet(customerIdInput: string): Promise<{
+  async getWallet(customerIdInput: string, currencyInput?: unknown): Promise<{
     wallet: WalletSnapshot;
     displayCurrency: string;
     displayAvailable: string;
     displayReserved: string;
   }> {
     const customerId = normalizeUuid(customerIdInput);
+    const requestedCurrency = currencyInput === undefined || currencyInput === null || currencyInput === ''
+      ? null
+      : normalizeCurrency(currencyInput);
     const [customer, wallet] = await Promise.all([
       this.prisma.customer.findUnique({ where: { id: customerId }, select: { preferredCurrency: true } }),
       this.prisma.wallet.findUnique({ where: { customerId } }),
     ]);
 
-    const display = displayCurrency(customer?.preferredCurrency);
+    const display = requestedCurrency ?? displayCurrency(customer?.preferredCurrency);
     const snapshot = wallet ? this.snapshot(wallet) : emptySnapshot(customerId);
 
-    // Convert EUR balance to display currency
+    // Convert EUR balance to the requested/display currency. This fails closed
+    // when the live FX rate is unavailable so checkout never compares amounts
+    // in mismatched currencies.
     let displayAvailable = snapshot.available;
     let displayReserved = snapshot.reserved;
     if (display !== BASE_CURRENCY) {

@@ -185,6 +185,29 @@ test('insufficient, invalid and mismatched movements fail closed without side ef
   }
 });
 
+test('wallet balance can be requested in the order currency', async () => {
+  const customerId = await createCustomer('Wallet order currency');
+  try {
+    await service.topUp({ customerId, currency: 'EUR', amount: '100.00', idempotencyKey: `order-currency-${customerId}` });
+    await service.reserve({ customerId, currency: 'EUR', amount: '25.00', idempotencyKey: `order-currency-reserve-${customerId}` });
+
+    const eur = await service.getWallet(customerId, 'EUR');
+    assert.equal(eur.displayCurrency, 'EUR');
+    assert.equal(eur.displayAvailable, '75.00');
+    assert.equal(eur.displayReserved, '25.00');
+
+    const usd = await service.getWallet(customerId, 'USD');
+    assert.equal(usd.displayCurrency, 'USD');
+    assert.equal(usd.wallet.currency, 'EUR');
+    assert.equal(usd.displayAvailable, '81.00');
+    assert.equal(usd.displayReserved, '27.00');
+
+    await assert.rejects(() => service.getWallet(customerId, 'BTC'), isBadRequest);
+  } finally {
+    await cleanup(customerId);
+  }
+});
+
 test('foreign currency top-ups are converted to EUR in a single wallet', async () => {
   const customerId = await createCustomer('Wallet currencies');
   try {

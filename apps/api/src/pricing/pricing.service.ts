@@ -193,6 +193,8 @@ export class PricingService {
       providerNumberId: number.id,
       countryCode: number.countryCode,
       phoneE164: number.phoneE164,
+      registrationRequired: number.registrationRequired,
+      capabilities: readRentalCapabilities(number.capabilities),
       termMonths,
       monthly,
       setup,
@@ -414,6 +416,15 @@ export class PricingService {
 
 function ruleKey(product: string, countryCode: string, provider: string, currency: string): string {
   return `${product}|${countryCode.toUpperCase()}|${provider}|${currency.toUpperCase()}`;
+}
+
+function readRentalCapabilities(raw: unknown): { smsIn: boolean; voiceIn: boolean } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { smsIn: false, voiceIn: false };
+  const caps = raw as Record<string, unknown>;
+  return {
+    smsIn: caps.smsInbound === true || caps.sms_in === true || caps.smsIn === true,
+    voiceIn: caps.voiceInbound === true || caps.voice_in === true || caps.voiceIn === true,
+  };
 }
 
 function firstPaymentTotals(

@@ -276,8 +276,8 @@ export class PaymentsService {
     }
 
     const adapter = this.providers.adapterFor(payment.provider);
-    if (!adapter) throw new ServiceUnavailableException('Le prestataire de ce paiement n’est plus disponible.');
-    if (!adapter.isConfigured()) throw new ServiceUnavailableException('Le prestataire de ce paiement n’est pas configuré.');
+    if (!adapter) throw new ServiceUnavailableException('Le moyen de paiement choisi n’est plus disponible.');
+    if (!adapter.isConfigured()) throw new ServiceUnavailableException('Le moyen de paiement choisi n’est pas disponible pour le moment.');
 
     const reference = payment.providerReference ?? payment.id;
     let verification;

@@ -33,12 +33,39 @@ export class RentalCatalogController {
   }
 
   @Get('quote')
-  quote(@Query() query: Record<string, string | undefined>) {
-    return this.catalog.quote({
+  async quote(@Query() query: Record<string, string | undefined>) {
+    const quote = await this.catalog.quote({
       providerNumberId: query.providerNumberId,
       currency: query.currency,
       termMonths: query.termMonths,
       expectedTotal: query.expectedTotal,
     });
+    return {
+      product: quote.product,
+      currency: quote.currency,
+      providerNumberId: quote.providerNumberId,
+      countryCode: quote.countryCode,
+      phoneE164: quote.phoneE164,
+      registrationRequired: quote.registrationRequired,
+      capabilities: quote.capabilities,
+      termMonths: quote.termMonths,
+      monthly: publicPricing(quote.monthly),
+      setup: quote.setup ? publicPricing(quote.setup) : null,
+      firstPayment: quote.firstPayment,
+    };
   }
+}
+
+/** Public quote redacts provider identity, cost and internal pricing evidence. */
+function publicPricing(quote: {
+  breakdown: { subtotal: string; taxPercent: string; tax: string; total: string };
+}) {
+  return {
+    breakdown: {
+      subtotal: quote.breakdown.subtotal,
+      taxPercent: quote.breakdown.taxPercent,
+      tax: quote.breakdown.tax,
+      total: quote.breakdown.total,
+    },
+  };
 }

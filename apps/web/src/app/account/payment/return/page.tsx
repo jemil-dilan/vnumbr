@@ -71,7 +71,7 @@ function failureMessage(code: string | null): string {
   switch (code) {
     case 'CHECKOUT_EXPIRED': return 'La session de paiement a expiré. Veuillez réessayer.';
     case 'PAYMENT_CANCELED': return 'Le paiement a été annulé.';
-    case 'AMOUNT_OR_CURRENCY_MISMATCH': return 'Le montant ou la devise reçu du prestataire ne correspond pas à votre demande. Contactez le support.';
+    case 'AMOUNT_OR_CURRENCY_MISMATCH': return 'Le montant ou la devise reçu pour ce paiement ne correspond pas à votre demande. Contactez le support.';
     case 'MOCK_DECLINED': return 'Le paiement simulé a été refusé (scénario de test).';
     case null: return 'Le paiement a échoué. Veuillez réessayer ou choisir un autre moyen de paiement.';
     default: return `Le paiement a échoué (${code}). Veuillez réessayer ou contacter le support.`;
@@ -200,7 +200,7 @@ export default function PaymentReturnPage() {
             <Spinner size="sm" label="Vérification du paiement" />
             {' '}Vérification du paiement en cours…
           </p>
-          <p className="auth-copy">Merci de patienter, nous confirmons votre paiement avec le prestataire.</p>
+          <p className="auth-copy">Merci de patienter, nous confirmons votre paiement.</p>
         </section>
       </CustomerShell>
     );

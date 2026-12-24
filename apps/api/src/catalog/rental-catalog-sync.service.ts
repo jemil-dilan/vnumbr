@@ -19,6 +19,7 @@ import type {
 } from '../integrations/ports/rental-number.port.js';
 import { RENTAL_NUMBER_PORT } from '../integrations/ports/tokens.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { defaultPriceRuleCreateInputs } from '../pricing/default-price-rules.js';
 
 const READ_ROLES = new Set(['SUPER_ADMIN', 'ADMIN', 'SUPPORT']);
 const WRITE_ROLES = new Set(['SUPER_ADMIN', 'ADMIN']);
@@ -38,6 +39,8 @@ export interface RentalCatalogSyncResult {
   updated: number;
   /** Rows marked UNAVAILABLE because the latest successful sync dropped them. */
   unavailable: number;
+  /** Missing default price rules created for newly sellable countries. */
+  priceRulesCreated: number;
   skipped: RentalCatalogSkipped;
   message?: string;
 }
@@ -100,6 +103,7 @@ export class RentalCatalogSyncService {
           created: 0,
           updated: 0,
           unavailable: 0,
+          priceRulesCreated: 0,
           skipped: emptySkipped(),
           message:
             'La sélection de DIDs DIDWW n’est pas activée pour ce compte (B-004). Le catalogue existant n’a pas été modifié.',
@@ -135,6 +139,7 @@ export class RentalCatalogSyncService {
           created: 0,
           updated: 0,
           unavailable: 0,
+          priceRulesCreated: 0,
           skipped,
           message:
             'DIDWW n’a renvoyé aucun DID group mobile disponible. Le catalogue existant n’a pas été modifié.',
@@ -157,6 +162,7 @@ export class RentalCatalogSyncService {
         created: 0,
         updated: 0,
         unavailable: 0,
+        priceRulesCreated: 0,
         skipped,
         message: blocked
           ? 'DIDWW a refusé l’accès à la sélection de DIDs (B-004). Le catalogue existant n’a pas été modifié.'
@@ -235,6 +241,7 @@ export class RentalCatalogSyncService {
         created: 0,
         updated: 0,
         unavailable: 0,
+        priceRulesCreated: 0,
         skipped,
         message: 'DIDWW n’a renvoyé aucun pays ni aucun numéro. Le catalogue existant n’a pas été modifié.',
       };
@@ -255,6 +262,7 @@ export class RentalCatalogSyncService {
         created: 0,
         updated: 0,
         unavailable: 0,
+        priceRulesCreated: 0,
         skipped,
         message:
           'DIDWW n’a renvoyé aucun numéro mobile vendable. Le catalogue existant n’a pas été modifié.',
@@ -370,6 +378,18 @@ export class RentalCatalogSyncService {
         data: { availability: 'UNAVAILABLE' },
       });
 
+      // A country is only sellable when it has an enabled price rule (D-010).
+      // Provision placeholder defaults for newly discovered countries, but
+      // never overwrite an existing rule: an operator's customised or
+      // disabled rule always wins.
+      const syncedCountries = [...new Set([...rows.values()].map((row) => row.countryCode))];
+      const defaultRules = syncedCountries.flatMap((countryCode) =>
+        defaultPriceRuleCreateInputs('RENTAL', PROVIDER_NAME, countryCode),
+      );
+      const priceRulesCreated = defaultRules.length > 0
+        ? (await tx.priceRule.createMany({ data: defaultRules, skipDuplicates: true })).count
+        : 0;
+
       await tx.auditLog.create({
         data: {
           actorId: auth.userId,
@@ -382,13 +402,14 @@ export class RentalCatalogSyncService {
             created,
             updated,
             unavailable: stale.count,
+            priceRulesCreated,
             skipped,
           },
           ipAddress: requestIp?.slice(0, 64),
         },
       });
 
-      return { created, updated, unavailable: stale.count };
+      return { created, updated, unavailable: stale.count, priceRulesCreated };
     }, { timeout: 60_000 });
 
     return {

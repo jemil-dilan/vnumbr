@@ -300,7 +300,7 @@ export default function NumberDetailPage() {
                       )}
                     </div>
                   ) : rental.status === "PROVISIONING" ? (
-                    <p className="instant-code-hint" style={{ marginTop: "0.75rem" }}><Spinner size="sm" label="Activation" /> Activation en cours chez notre partenaire.</p>
+                    <p className="instant-code-hint" style={{ marginTop: "0.75rem" }}><Spinner size="sm" label="Activation" /> Activation en cours.</p>
                   ) : rental.status === "PENDING_DOCUMENTATION" ? (
                     <p className="instant-code-hint" style={{ marginTop: "0.75rem" }}>
                       L’activation démarrera dès que votre vérification d’identité sera validée.{" "}

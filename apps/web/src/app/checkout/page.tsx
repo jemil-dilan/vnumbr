@@ -37,6 +37,12 @@ interface RentalQuote {
 }
 
 interface WalletSummary { currency: string; available: string; exists: boolean; }
+interface WalletResponse {
+  wallet: { available: string; reserved: string; version: number; exists: boolean };
+  displayCurrency: string;
+  displayAvailable: string;
+  displayReserved: string;
+}
 interface CreatedOrder { id: string; orderNumber: string; status: string; total: string; currency: string; expiresAt: string | null; }
 type LoadState = 'loading' | 'ready' | 'error' | 'missing';
 
@@ -73,7 +79,7 @@ function CheckoutView() {
 
   const [instant, setInstant] = useState<InstantQuote | null>(null);
   const [rental, setRental] = useState<RentalQuote | null>(null);
-  const [wallet, setWallet] = useState<WalletSummary | null>(null);
+  const [wallet, setWallet] = useState<WalletResponse | null>(null);
   const [state, setState] = useState<LoadState>(item ? 'loading' : 'missing');
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -109,19 +115,19 @@ function CheckoutView() {
   useEffect(() => {
     if (session.status !== 'authenticated') { setWallet(null); return; }
     let active = true;
-    apiRequest('/wallet')
+    apiRequest(`/wallet?currency=${encodeURIComponent(currency)}`)
       .then(async (response) => {
         if (!active || !response.ok) return;
-        const body = (await response.json()) as { wallets: WalletSummary[] };
+        const body = (await response.json()) as WalletResponse;
         if (!active) return;
-        setWallet(body.wallets.find((entry) => entry.currency === currency) ?? null);
+        setWallet(body);
       }).catch(() => {});
     return () => { active = false; };
   }, [session.status, currency, reloadKey, created]);
 
   const backHref = isRental ? `/rent?currency=${encodeURIComponent(currency)}` : `/numbers?currency=${encodeURIComponent(currency)}`;
   const total = isRental ? (rental?.firstPayment.total ?? '0.00') : (instant?.pricing.breakdown.total ?? '0.00');
-  const walletCovers = wallet ? coversAmount(wallet.available, total) : false;
+  const walletCovers = wallet ? coversAmount(wallet.displayAvailable, total) : false;
   const canSubmit = session.status === 'authenticated' && (isRental ? !!rental : !!instant) && !submitting && !created;
 
 
@@ -158,7 +164,7 @@ function CheckoutView() {
         const lowBalance = response.status === 409 && /solde/i.test(message);
         setInsufficient(lowBalance);
         setSubmitError(lowBalance
-          ? 'Solde insuffisant pour réserver ce montant. Rechargez votre portefeuille puis réessayez.'
+          ? 'Solde insuffisant pour acheter ce service. Rechargez votre portefeuille puis réessayez.'
           : message || 'Impossible de créer la commande.');
         return;
       }
@@ -213,13 +219,13 @@ function CheckoutView() {
                   </dl>
                   {rental.registrationRequired ? (
                     <div className="checkout-inline-alert" role="note">
-                      <p><strong>Vérification d'identité requise pour ce numéro.</strong> Le numéro sera réservé maintenant, mais son activation pourra nécessiter des documents après paiement (selon le fournisseur).</p>
+                      <p><strong>Vérification d'identité requise pour ce numéro.</strong> Le numéro sera réservé maintenant, mais son activation pourra nécessiter des documents après paiement.</p>
                     </div>
                   ) : null}
                   <ul className="checkout-facts">
                     <li>Le montant du premier paiement est réservé dans votre portefeuille maintenant.</li>
                     <li>La réservation locale expire si la commande n'est pas payée à temps.</li>
-                    <li>Aucun appel fournisseur n'est effectué à cette étape.</li>
+                    <li>Aucune commande n'est lancée à cette étape.</li>
                   </ul>
                 </>
               ) : instant ? (
@@ -257,7 +263,7 @@ function CheckoutView() {
 
             <aside className="checkout-side" aria-label="Paiement et portefeuille">
               <div className="checkout-wallet">
-                <h2>Portefeuille {currency}</h2>
+                <h2>Portefeuille {wallet?.displayCurrency ?? currency}</h2>
                 {session.status === 'loading' ? <p className="checkout-muted">Chargement du solde…</p> : session.status === 'anonymous' ? (
                   <>
                     <p className="checkout-muted">Connectez-vous pour voir votre solde et continuer.</p>
@@ -265,7 +271,7 @@ function CheckoutView() {
                   </>
                 ) : (
                   <>
-                    <p className="checkout-balance"><span>Disponible</span><strong>{wallet ? formatMoney(wallet.available, currency) : '—'}</strong></p>
+                    <p className="checkout-balance"><span>Disponible</span><strong>{wallet ? formatMoney(wallet.displayAvailable, wallet.displayCurrency) : '—'}</strong></p>
                     <p className={walletCovers ? 'checkout-cover ok' : 'checkout-cover'}>{walletCovers ? 'Votre solde couvre ce montant.' : 'Solde insuffisant pour ce montant. Rechargez votre portefeuille pour continuer.'}</p>
                     <Link className="ui-button ui-button-secondary ui-button-full" href={`/account/wallet?currency=${encodeURIComponent(currency)}`}>{walletCovers ? 'Voir mon portefeuille' : 'Recharger mon portefeuille'}</Link>
                   </>
@@ -281,9 +287,9 @@ function CheckoutView() {
                     </div>
                   ) : null}
                   <Button variant="primary" size="lg" className="ui-button-full" disabled={!canSubmit} onClick={() => void submitOrder()}>
-                    {submitting ? 'Réservation en cours…' : (isRental ? 'Réserver ce numéro' : 'Réserver et créer la commande')}
+                    {submitting ? 'Traitement en cours…' : (isRental ? 'Acheter ce numéro' : 'Acheter et créer la commande')}
                   </Button>
-                  <p className="checkout-muted">{session.status === 'authenticated' ? "Le montant est réservé maintenant. Aucun appel fournisseur n'est effectué à cette étape." : 'Connectez-vous pour réserver ce service.'}</p>
+                  <p className="checkout-muted">{session.status === 'authenticated' ? "Le montant sera débité de votre portefeuille. Aucune commande n'est lancée à cette étape." : 'Connectez-vous pour acheter ce service.'}</p>
                 </div>
               ) : (
                 <div className="checkout-notice"><strong>Réservation enregistrée</strong><p>Votre commande est en attente de paiement. {isRental ? "L'activation du numéro se fera après paiement." : 'Le débit final sera effectué uniquement après réception du code.'}</p></div>
